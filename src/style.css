@@ -59,3 +59,5 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--line);border
 header button{white-space:nowrap}header nav button{padding:6px 9px}
 .tagwahl{justify-content:space-between}.tagwahl h2{color:var(--tx);margin:0}.tagwahl select{max-width:none}#tag .main .big{margin:12px 0 14px}
 #mitBtn.rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:8px}#mitBtn{font-variant-numeric:tabular-nums}#mitBtn.rot{border-color:var(--red)}#mitHinweis{margin:0}#mitSpieler video{width:100%;max-height:60vh;background:#000;border-radius:8px;display:block;margin:10px 0}#mitSpieler .phases{max-height:110px;overflow:auto}#mitSpieler .row{margin:10px 0 16px}#mitGrenze{max-width:none}
+
+#doch{position:absolute;right:12px;bottom:12px;margin:0;max-width:58%;z-index:2}#doch[hidden]{display:none}

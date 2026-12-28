@@ -264,6 +264,33 @@
     return { m: {}, fps: d.length ? 1000 / median(d) : 0, quality: 'niedrig', warn: [], dir: Math.sign(pose.end.wr[0] - pose.back.wr[0]) || 1, pxcm: Math.max(1, dist(pose.end.el, pose.end.wr)) / (FOREARM * opt.height), calm: false,
       luecke: 'Zu diesem Wurf gibt es keine Messwerte, weil der Arm im schnellen Teil nicht zu sehen war.', grund, t, pose };
   }
+  /* Prüft eine gemeldete Bewegung: Liefert einen Grund, wenn sie eindeutig kein Wurf ist, sonst null. Im Zweifel zählt sie als Wurf. */
+  function keinWurf(frames, opt) {
+    const k = ARM[opt.arm], T = opt.trigger, l = frames.filter(f => f.L && f.L[k.wr][2] > 0.3 && f.L[k.el][2] > 0.4 && f.L[k.sh][2] > 0.4);
+    if (l.length < 12) return null;
+    const m3 = f => l.map((_, i) => median([l[Math.max(0, i - 1)], l[i], l[Math.min(l.length - 1, i + 1)]].map(f)));
+    const a = m3(f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr])), t = l.map(f => f.t);
+    // Springt die Erkennung oft oder fehlen Bilder, lässt sich nichts sicher ausschließen
+    const roh = l.map(f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr])); if (roh.filter((x, i) => Math.abs(x - a[i]) > 22).length > 0.05 * l.length) return null;
+    // Umkehrpunkt und Ende der gemeldeten Streckung
+    let lo = -1; for (let i = 0; i < l.length; i++) if (t[i] >= T - 700 && t[i] <= T && (lo < 0 || a[i] <= a[lo] + 2)) lo = i;
+    if (lo < 0) return null;
+    let hi = lo; for (let i = lo; i < l.length && t[i] <= T + 300; i++) if (a[i] > a[hi]) hi = i;
+    const hub = a[hi] - a[lo]; if (hub < 25) return null;
+    // Dauer der Streckung zwischen 20 und 80 Prozent. Beim Wurf höchstens gut 100 ms, dazu die Unschärfe durch den Bildabstand.
+    const wann = (von, bis, q) => { const z = a[von] + q * (a[bis] - a[von]); for (let i = von + 1; i <= bis; i++) if (a[i] >= z) return t[i - 1] + (t[i] - t[i - 1]) * Math.max(0, Math.min(1, (z - a[i - 1]) / (a[i] - a[i - 1] || 1))); return t[bis]; };
+    const dt = median(t.slice(1).map((x, i) => x - t[i]).filter((_, i) => t[i] > T - 500)), dauer = wann(lo, hi, 0.8) - wann(lo, hi, 0.2);
+    let luecke = 0; for (let i = Math.max(1, lo); i <= hi; i++) luecke = Math.max(luecke, t[i] - t[i - 1]);
+    if (dauer > 170 + 0.6 * Math.min(dt, 70) + 0.8 * Math.max(0, luecke - dt)) return 'zu langsam';
+    // Mehrmals hin und her: Winken, Jubeln. Probeschwünge strecken den Arm nicht so weit.
+    let n = 0, unten = false; const tief = a[lo] + 0.35 * hub, hoch = a[lo] + 0.7 * hub;
+    for (let i = 1; i < l.length; i++) { if (Math.max(a[i], a[i - 1]) < tief) unten = true; else if (Math.min(a[i], a[i - 1]) > hoch && unten) { unten = false; n++; } }
+    if (n >= 3) return 'mehrmals hin und her';
+    // Arm sinkt nach der Streckung sofort wieder in die Beuge, statt auszuschwingen
+    let zurueck = -1; for (let i = hi; i < l.length; i++) if (a[i] < a[hi] - 0.6 * hub) { zurueck = t[i] - t[hi]; break; }
+    if (zurueck >= 0 && zurueck < 330 && n >= 2) return 'mehrmals hin und her';
+    return null;
+  }
   /* WLAN-Kameras liefern Bilder stockend: erst eine Pause, dann mehrere auf einmal. Bilder können nur zu spät kommen, nie zu früh.
      Deshalb rücken gestaute Bilder nach vorn, bis der übliche Abstand wieder passt. Liefert eine Umrechnung alter in neue Zeit. */
   function zeitkarte(ts) {
@@ -299,6 +326,6 @@
     };
   }
 
-  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeWurf, zeitkarte, analyzeFront, jointAngle, median, mean, sd, FOREARM };
+  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeWurf, keinWurf, zeitkarte, analyzeFront, jointAngle, median, mean, sd, FOREARM };
   if (typeof module !== 'undefined') module.exports = api; else root.Analysis = api;
 })(typeof self !== 'undefined' ? self : this);

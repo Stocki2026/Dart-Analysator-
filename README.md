@@ -20,7 +20,9 @@ Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen 
 4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
 
 ## Nach dem Wurf
-Du siehst sofort deine Armbewegung mit Verlauf, etwa 5 Sekunden lang. Die Dauer stellst du unter **Einstellungen** ein. Das Programm verfolgt den ganzen Körper mit beiden Armen. Jeder erkannte Wurf wird eingetragen, auch wenn der Arm kurz schlecht zu sehen war. Dann fehlen nur einzelne Messwerte, und das Programm sagt es dir. Es rechnet immer nur am aktuellen Wurf. Gehst du zur Scheibe, um die Pfeile zu ziehen, laufen alle Würfe der Aufnahme noch einmal nacheinander. Wann und wie lange, stellst du unter „Einstellungen“ ein.
+Die Bewegung deiner Wurfhand bleibt als farbiger Bogen im Bild stehen, vom Heben des Arms bis zum Ende: Wurf 1 blau, Wurf 2 orange, Wurf 3 pink. 3 Sekunden nach dem dritten Bogen verschwinden sie. Dazu läuft die Armbewegung in Zeitlupe. Wann und wie lange, stellst du unter **Einstellungen** ein, dort lässt sich die Wiederholung auch ganz abschalten.
+
+Jeder erkannte Wurf wird eingetragen, auch wenn der Arm kurz schlecht zu sehen war. Dann fehlen nur einzelne Messwerte, und das Programm sagt es dir. Winken und Jubeln sortiert es meist aus, Darts reichen oder ziehen nur zum Teil. War es doch ein Wurf, klickst du innerhalb von 20 Sekunden auf **Doch ein Wurf**.
 
 ## Tagesanalyse
 Tipps bekommst du nur, wenn du die **Tagesanalyse** öffnest. Ab 9 Würfen und 20 Treffern vergleicht sie dich mit deinen eigenen besten Würfen, ab 30 Treffern prüft sie, welche Abweichung mit deinen Fehlwürfen zusammenhängt.

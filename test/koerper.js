@@ -54,4 +54,22 @@ pruef('Arme in einzelnen Bildern vertauscht', K.bahn(reihe(1000 / 60, (L, t, n) 
   ok(`Handy über WLAN, 60 Würfe: Linie höchstens ${(100 * schlimm / unterarm).toFixed(0)} % der Unterarmlänge neben der Hand, größte Lücke ${(100 * loch / unterarm).toFixed(0)} % (wo Bilder fehlen ${(100 * fehlt / unterarm).toFixed(0)} %)`, schlimm < .15 * unterarm && loch < .15 * unterarm);
 }
 { const f = reihe(1000 / 30), b = K.bahn(f, 'right'); ok('Bahn geht durch jede erkannte Hand', f.filter(x => x.t > 400 && x.t < 1300).every(x => { const p = b.pos(x.t), w = wahr(x.t).ha; return Math.hypot(p.ha[0] - w[0], p.ha[1] - w[1]) < .5; })); }
+// Ganze Bewegung: Arm heben (300 bis 700), zielen, ausholen ab 1300, werfen ab 1650, Nachschwung nach unten bis 2050, dann Ruhe
+{
+  const lage = t => { const ob = (t < 1830 ? 70 * (1 - sanft((t - 300) / 400)) : 12 * sanft((t - 1830) / 220)) / 57.2958, el = [300 + 100 * Math.cos(ob), 200 + 100 * Math.sin(ob)], w = t < 700 ? 180 - 90 * sanft((t - 300) / 400) : t < 1300 ? 90 : t < 1650 ? 90 - 32 * sanft((t - 1300) / 350) : 58 + 107 * sanft((t - 1650) / 180), a = Math.atan2(200 - el[1], 300 - el[0]) + w / 57.2958, z = r => [el[0] + r * Math.cos(a), el[1] + r * Math.sin(a), .95]; const l = figur(0); l[14] = [...el, .95]; l[16] = z(80); for (const i of [18, 20, 22]) l[i] = z(100); return l; };
+  const p = []; for (let t = 0; t < 2600; t += 1000 / 30) p.push({ t, L: lage(t).map(q => [q[0] + Math.sin(t * 7 + q[1]), q[1] + Math.cos(t * 5 + q[0]), q[2]]) });
+  const b = K.bahn(p, 'right'), T = K.grob(b, 1780), G = K.ganze(b, T); ok(`Ganze Bewegung von ${Math.round(G.von)} bis ${Math.round(G.bis)}: ab dem Heben bis zur Ruhe`, G.von > 250 && G.von < 450 && G.bis > 1900 && G.bis < 2150);
+  ok('Wiederholung zeigt sie von Anfang bis Ende', K.zeitpunkt({ ...T, ...G }, 0) === G.von && K.zeitpunkt({ ...T, ...G }, 1) >= G.bis);
+}
+// Bögen der drei Würfe
+{
+  const nichts = () => {}, G = new Proxy({}, { get: () => nichts, set: () => true }), T = { aim: 620, end: 1130 }, b = K.bahn(reihe(1000 / 30), 'right'); let n = 0;
+  const B = new K.Boegen(() => n), wurf = (id, erster) => { B.platz(id, erster); B.setze(id, b, T, 900); }, da = () => { B.zeichne(G, 900, 600); return B.l.map(x => x.id).join(''); };
+  wurf('a', true); wurf('b'); n = 60000; ok('Nach zwei Würfen bleiben die Bögen stehen', da() === 'ab');
+  wurf('c'); n += 2900; ok('Drei Würfe, drei Farben, knapp 3 s später noch da', da() === 'abc' && new Set(['a', 'b', 'c'].map(x => B.farbe(x))).size === 3 && B.l.every(x => x.weg.length > 20));
+  B.setze('c', b, T, 900); n += 200; ok('3 s nach dem dritten weg, genauere Auswertung verlängert nicht', da() === '');
+  B.setze('c', b, T, 900); ok('Späte Auswertung holt nichts zurück, Farbe bleibt für die Wiederholung', da() === '' && B.farbe('c') === K.WURF[2]);
+  wurf('d', true); wurf('e'); B.verwerfe('d'); wurf('f'); n += 9000; ok('Gelöschter Wurf macht Platz und Farbe frei', da() === 'ef' && B.farbe('f') === K.WURF[0]);
+  wurf('g'); wurf('h'); ok('Schneller vierter Wurf beginnt neu', da() === 'h' && B.farbe('h') === K.WURF[0]);
+}
 console.log(fails ? `${fails} FEHLER` : 'ALLES OK'); process.exit(fails ? 1 : 0);

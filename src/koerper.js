@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const FARBE = { koerper: '#eef0ea', wurf: '#dcc9a0', arm: '#5cc48a', hand: '#7fb8e6', ellbogen: '#f0655a' };
+  const WURF = ['#7fb8e6', '#ff9a3c', '#e86fd6']; // Bögen der drei Würfe, weit weg von Rot (Ellbogen) und Grün (anderer Arm)
   const RUMPF = [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 31], [24, 26], [26, 28], [28, 32]];
   const ARME = { left: [[11, 13], [13, 15], [15, 19]], right: [[12, 14], [14, 16], [16, 20]] };
   const P = { left: { sh: 11, el: 13, wr: 15 }, right: { sh: 12, el: 14, wr: 16 } };
@@ -89,7 +90,7 @@
     const e = b.pos(bis); if (e) l.push(e[was]); return l;
   }
   function linie(g, l, farbe, breite) { if (l.length < 2) return; g.strokeStyle = farbe; g.lineWidth = breite; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(l[0][0], l[0][1]); for (const p of l) g.lineTo(p[0], p[1]); g.stroke(); }
-  function verlaufslinien(g, b, von, bis, k) { for (const [was, f, w] of [['el', FARBE.ellbogen, 4], ['ha', FARBE.hand, 5]]) { const l = strecke(b, was, von, bis); linie(g, l, '#000a', (w + 3) * k); linie(g, l, f, w * k); } }
+  function verlaufslinien(g, b, von, bis, k, farbe = FARBE.hand) { for (const [was, f, w] of [['el', FARBE.ellbogen, 4], ['ha', farbe, 5]]) { const l = strecke(b, was, von, bis); linie(g, l, '#000a', (w + 3) * k); linie(g, l, f, w * k); } }
   /* Haltung mit dem geprüften Wurfarm aus der Bahn */
   function mitArm(L, p, arm, getauscht) {
     if (!L || !p) return L; const q = P[arm], M = L.slice(), o = P[andere(arm)];
@@ -104,11 +105,24 @@
     for (let x = t; x <= t + 250; x += 8) { const p = b.pos(x); if (p && winkel(p) > max + 1) { max = winkel(p); end = x; } }
     return { aim: back - 450, back, end };
   }
+  /* Die ganze Bewegung statt nur des Vorschwungs. Beginn: Hand unten, bevor sie zum Zielen gehoben wird
+     (oder erstes Bild der Aufnahme, höchstens 4,5 s vor dem Umkehrpunkt).
+     Ende: Hand kommt nach der Streckung zur Ruhe oder der Arm wird wieder angewinkelt, höchstens 600 ms danach. */
+  function ganze(b, T) {
+    const n = b.punkte; let von = T.aim, bis = T.end + 40; if (!n.length) return { von, bis };
+    for (let t = T.back, p, tief = -Infinity; t >= Math.max(n[0].t, T.back - 4500) && (p = b.pos(t)); t -= 10) {
+      if (p.wr[1] >= p.el[1]) { if (p.wr[1] < tief + 0.01 * abst(p.el, p.wr)) break; tief = p.wr[1]; } // unter dem Ellbogen: solange es rückwärts noch tiefer geht
+      von = Math.min(von, t);
+    }
+    const e = b.pos(T.end); let max = e ? winkel(e) : 0;
+    if (e) for (let t = T.end, p, q; t <= Math.min(T.end + 600, n[n.length - 1].t - 60) && (p = b.pos(t)) && (q = b.pos(t + 60)); t += 10) { max = Math.max(max, winkel(p)); if (winkel(p) < max - 20) break; bis = Math.max(bis, t); if (abst(p.ha, q.ha) < 0.06 * abst(p.el, p.wr)) break; }
+    return { von, bis };
+  }
   /* Ablauf der Anzeige: Ausholen zügig, Vorschwung in starker Zeitlupe, am Ende bleibt der ganze Verlauf stehen.
      u läuft von 0 bis 1 über die eingestellte Dauer. */
   const TEIL = [0.25, 0.65, 0.75];
   function zeitpunkt(T, u) {
-    const a = Math.max(T.aim - 150, T.back - 900), b = T.end + 40, c = T.end + 250, von = (x, y, v) => x + (y - x) * Math.min(1, Math.max(0, v));
+    const a = T.von ?? Math.max(T.aim - 150, T.back - 900), b = T.end + 40, c = Math.max(T.end + 250, T.bis || 0), von = (x, y, v) => x + (y - x) * Math.min(1, Math.max(0, v));
     return u < TEIL[0] ? von(a, T.back, u / TEIL[0]) : u < TEIL[1] ? von(T.back, b, (u - TEIL[0]) / (TEIL[1] - TEIL[0])) : von(b, c, (u - TEIL[1]) / (TEIL[2] - TEIL[1]));
   }
 
@@ -136,10 +150,40 @@
     }
   }
 
+  /* Die Bögen der Wurfhand bleiben während der drei Würfe im Bild stehen, jeder in seiner Farbe. Sobald der dritte zu sehen ist,
+     bleiben sie noch 3 Sekunden. Die Farben gelten auch danach in der Wiederholung. */
+  const STEHEN = 3000;
+  class Boegen {
+    constructor(uhr = () => performance.now()) { this.uhr = uhr; this.l = []; this.farben = new Map(); this.bis = Infinity; }
+    leere() { this.l = []; this.bis = Infinity; }
+    /* Gleich beim Wurf aufrufen, damit Reihenfolge und Farbe feststehen. erster: Beginn einer neuen Aufnahme */
+    platz(id, erster) {
+      if (erster || this.l.length > 2) this.leere(); const nr = [0, 1, 2].find(n => !this.l.some(x => x.nr === n)); this.l.push({ id, nr, weg: [] });
+      this.farben.set(id, WURF[nr]); if (this.farben.size > 60) this.farben.delete(this.farben.keys().next().value);
+    }
+    get voll() { return this.l.length > 2; }
+    /* Weg eintragen oder durch den genaueren ersetzen. breite: Bildbreite, zu der die Punkte gehören */
+    setze(id, b, T, breite) {
+      const x = this.l.find(q => q.id === id); if (!x) return; const G = ganze(b, T), weg = strecke(b, 'ha', G.von, G.bis); if ( weg.length < 2) return;
+      Object.assign(x, { weg, breite }); if (this.voll && this.bis === Infinity) this.bis = this.uhr() + STEHEN;
+    }
+    verwerfe(id) { this.l = this.l.filter(x => x.id !== id); if (!this.voll) this.bis = Infinity; }
+    farbe(id) { return this.farben.get(id); }
+    zeichne(g, w, h, ohne) {
+      if (this.uhr() > this.bis) this.leere();
+      const da = this.l.filter(x => x.weg.length), k = w / 900;
+      // Ältere breiter: Bei fast gleichen Würfen bleiben alle Farben als Streifen sichtbar
+      const lin = da.map((x, i) => { const m = w / (x.breite || w); return x.id !== ohne && [m === 1 ? x.weg : x.weg.map(p => [p[0] * m, p[1] * m]), WURF[x.nr], (3.5 + 4 * (da.length - 1 - i)) * k]; }).filter(Boolean);
+      for (const [l, , d] of lin) linie(g, l, '#000a', d + 3 * k); for (const [l, f, d] of lin) linie(g, l, f, d);
+      g.font = `600 ${18 * k}px "Segoe UI",system-ui,sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left';
+      [...da].sort((a, b) => a.nr - b.nr).forEach((x, i) => { const y = h - (24 + 24 * (da.length - 1 - i)) * k; linie(g, [[14 * k, y], [34 * k, y]], WURF[x.nr], 5 * k); g.lineWidth = 3 * k; g.strokeStyle = '#000a'; g.strokeText('Wurf ' + (x.nr + 1), 42 * k, y); g.fillStyle = '#fff'; g.fillText('Wurf ' + (x.nr + 1), 42 * k, y); });
+    }
+  }
+
   /* Zeigt nach einem Wurf die Armbewegung mit Verlauf. Beginnt sofort mit den laufend erkannten Punkten
      und wechselt ohne Neustart auf die genauen, sobald die Auswertung fertig ist. */
   class Verlauf {
-    constructor(g, o) { this.g = g; this.o = o; this.posen = []; this.w = null; } // o: { dauer(), sichtbar(), groesse(w, h), ende() }
+    constructor(g, o) { this.g = g; this.o = o; this.posen = []; this.w = null; } // o: { dauer(), sichtbar(), groesse(w, h), boegen, ende() }
     get an() { return !!this.w; }
     /* Jede laufende Erkennung merken, 4 Sekunden reichen für einen Wurf */
     merke(t, L) { if (L) this.posen.push({ t, L }); while (this.posen.length && t - this.posen[0].t > 4000) this.posen.shift(); }
@@ -167,22 +211,23 @@
     }
     async bild(w, u) {
       // Alles gehört zum gezeigten Bild, nicht zur stufenlosen Zeit dazwischen. Sonst läge der Arm neben dem Arm im Bild.
+      const b = w.bahn ||= bahn(w.posen, w.arm); if (w.T.von == null) w.T = { ...w.T, ...ganze(b, w.T) };
       const soll = zeitpunkt(w.T, u), f = w.bilder.reduce((a, b) => Math.abs(b.t - soll) < Math.abs(a.t - soll) ? b : a), g = this.g, t = f.t; w.u = u;
       if (w.f !== f) { const b = await createImageBitmap(f.blob); if (this.w !== w) return b.close(); w.b && w.b.close(); w.b = b; w.f = f; }
-      const k = w.b.width / 900, b = w.bahn ||= bahn(w.posen, w.arm), jetzt = b.pos(t); this.o.groesse(w.b.width, w.b.height, w.text || ''); g.drawImage(w.b, 0, 0);
+      const k = w.b.width / 900, jetzt = b.pos(t); this.o.groesse(w.b.width, w.b.height, w.text || ''); g.drawImage(w.b, 0, 0); const bg = this.o.boegen; bg && bg.zeichne(g, w.b.width, w.b.height, w.id);
       // Armhaltungen seit dem Umkehrpunkt als Fächer, höchstens acht, damit das Bild lesbar bleibt
       const schritt = Math.max(1, (w.T.end - w.T.back) / 8);
       g.globalAlpha = 0.35; g.strokeStyle = FARBE.wurf; g.lineWidth = 2.5 * k; g.lineCap = g.lineJoin = 'round';
       for (let x = w.T.back; x <= Math.min(t, w.T.end); x += schritt) { const p = b.pos(x); if (!p) continue; g.beginPath(); for (const i of [p.sh, p.el, p.wr]) g.lineTo(i[0], i[1]); g.stroke(); }
       g.globalAlpha = 1;
       const L = haltung(w.posen, t); if (L) zeichne(g, mitArm(L, jetzt, w.arm, jetzt && jetzt.tausch), w.arm, k);
-      verlaufslinien(g, b, w.T.aim, t, k);
+      verlaufslinien(g, b, w.T.von, Math.min(t, w.T.bis), k, bg && bg.farbe(w.id));
       g.fillStyle = '#ffffff30'; g.fillRect(0, w.b.height - 5 * k, w.b.width, 5 * k); g.fillStyle = FARBE.wurf; g.fillRect(0, w.b.height - 5 * k, w.b.width * Math.min(1, u), 5 * k);
     }
     /* Ohne Kennung immer, sonst nur, wenn gerade dieser Wurf läuft */
     verwerfe(id) { if (this.w && this.w.id === id) this.stop(); }
     stop(still) { if (!still) this.lauf = null; const w = this.w; if (!w) return; this.w = null; w.b && w.b.close(); w.b = null; if (!still) this.o.ende && this.o.ende(); }
   }
-  const api = { zeichne, haltung, bahn, strecke, verlaufslinien, mitArm, grob, zeitpunkt, Runde, Verlauf, FARBE };
+  const api = { zeichne, haltung, bahn, strecke, verlaufslinien, mitArm, grob, ganze, zeitpunkt, Runde, Boegen, Verlauf, FARBE, WURF };
   if (typeof module !== 'undefined') module.exports = api; else root.Koerper = api;
 })(typeof self !== 'undefined' ? self : this);
