@@ -4,6 +4,9 @@
 
 Für Windows 10 und 11, 48 MB. Herunterladen, doppelklicken, werfen. Windows warnt beim Herunterladen und beim ersten Start, weil die Datei keine gekaufte Signatur hat. Im Browser wählst du „Beibehalten“, danach „Weitere Informationen“ und „Trotzdem ausführen“.
 
+### Windows blockiert die EXE? [Fassung ohne EXE herunterladen](https://github.com/Stocki2026/Dart-Analysator-/raw/main/Dartwurf-Analysator-Browser.zip)
+Smart App Control in Windows 11 lässt Programme ohne gekaufte Signatur oft nicht zu. Diese ZIP (42 MB) enthält dasselbe Programm als eine Datei für den Browser: ZIP entpacken, `Dartwurf-Analysator.html` doppelklicken, mit Edge oder Chrome öffnen und den Kamerazugriff erlauben. Lass die Datei immer am selben Ort liegen, denn der Browser merkt sich deine Würfe zu diesem Ort. Würfe aus der EXE übernimmt sie nicht.
+
 Das Programm beobachtet deinen Dartwurf mit einer Kamera, zeigt dir deine Armbewegung und sagt dir, woran Fehler liegen können. Es öffnet sich in einem eigenen Fenster von Microsoft Edge, das in Windows schon enthalten ist, oder von Google Chrome. Es gibt keine Installation und keine Anmeldung.
 
 Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen Scolia-Automaten verbindest, gehen dessen Seriennummer und dein Zugangsschlüssel an Scolia.
