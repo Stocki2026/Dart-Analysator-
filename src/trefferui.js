@@ -10,7 +10,7 @@ function trage(id, h) {
   const t = S.throws.find(x => x.id === id); if (!t) { T.vorab.set(id, h); if (T.vorab.size > 30) T.vorab.delete(T.vorab.keys().next().value); return; }
   if (t.hit || t.skip) return; // von Hand Eingetragenes hat Vorrang
   if (h.daneben) { t.skip = true; t.grund = h.grund || 'Nicht auf der Scheibe'; } else t.hit = alsHit(h, t);
-  save(); renderHit(); renderThrows(); renderSerie(); if (typeof Entwicklung !== "undefined") Entwicklung.zeichne();
+  save(); renderHit(); renderThrows(); if (typeof Entwicklung !== "undefined") Entwicklung.zeichne();
 }
 const ZEIT = { kamera: { min: -100, max: 1800, typisch: 400 }, scolia: { min: 0, max: 7000, typisch: 1500 } };
 let zu = new Treffer.Zuordnung(trage, ZEIT.kamera);

@@ -110,8 +110,8 @@ const Entwicklung = (() => {
       el('p', { className: 'small', textContent: (f.vorlaeufig ? 'Beurteilt nach groben Richtwerten, weil noch keine 20 Treffer eingetragen sind. ' : 'Gemessen an deinen eigenen besten Würfen. ') + 'Der Plan nimmt höchstens drei Punkte und übt sie nacheinander.' }));
   }
   function zeichne() { if (!R) return; if (!$('#v-fortschritt').hidden) zeichneFortschritt(); if (!$('#v-training').hidden) zeichneTraining(); }
-  document.querySelector('nav').addEventListener('click', zeichne);
+  document.addEventListener('ansicht', zeichne);
   document.addEventListener('wuerfe', () => { clearTimeout(zeichne.t); zeichne.t = setTimeout(zeichne, 150); });
   document.addEventListener('person', e => { const id = e.detail?.geloescht; if (id != null) { const a = plaene(); delete a[id]; store.set('trainingsplan', a); } opt.stufe = opt.klasse = null; zeichne(); });
-  return { zeichne };
+  return { zeichne, auswahl, checks };
 })();

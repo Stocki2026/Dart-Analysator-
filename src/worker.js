@@ -11,12 +11,16 @@ let lm = null, mode = 'VIDEO', lastTs = 0;
 
 const leer = new OffscreenCanvas(64, 64); leer.getContext('2d').fillRect(0, 0, 64, 64);
 
+/* Bei zwei Grafikchips den schnelleren verlangen. Die Bibliothek bietet dafür keine Einstellung. */
+{ const holen = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (art, o) { return holen.call(this, art, /^webgl/.test(art) ? { ...o, powerPreference: 'high-performance' } : o); }; }
+let gpu = '';
 function realGpu() {
   try {
     const gl = new OffscreenCanvas(8, 8).getContext('webgl2');
     if (!gl) return false;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    gpu = name.replace(/^ANGLE \((?:[^,]*, )?/, '').replace(/ ?(\(0x| Direct3D| vs_).*$/, '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return !/swiftshader|basic render|llvmpipe|software/i.test(name);
   } catch { return false; }
@@ -32,9 +36,9 @@ async function init(model, runningMode, forceCpu) {
   });
   const probe = leer;
   if (!forceCpu && realGpu()) {
-    try { lm = await make('GPU'); run(probe, 1); return 'GPU'; } catch (e) { try { lm && lm.close(); } catch {} }
+    try { lm = await make('GPU'); run(probe, 1); return { ort: 'GPU', name: 'Grafikkarte ' + gpu }; } catch (e) { try { lm && lm.close(); } catch {} }
   }
-  lm = await make('CPU'); run(probe, 2); return 'CPU';
+  lm = await make('CPU'); run(probe, 2); return { ort: 'CPU', name: 'Prozessor' };
 }
 function run(img, ts) {
   // FEIN: Personenverfolgung ja, eingebaute Glättung nein. Große Zeitabstände schalten den Glättungsfilter praktisch ab,
@@ -47,10 +51,10 @@ onmessage = async ev => {
   try {
     if (d.cmd === 'init') return postMessage({ id: d.id, ok: await init(d.model, d.mode, d.forceCpu) });
     if (d.cmd === 'reset') { run(leer, lastTs + 1); return postMessage({ id: d.id, ok: true }); } // leeres Bild beendet die Verfolgung
-    const w = d.bmp.width, h = d.bmp.height, r = run(d.bmp, d.ts);
+    const w = d.bmp.width, h = d.bmp.height, t0 = performance.now(), r = run(d.bmp, d.ts), ms = performance.now() - t0;
     d.bmp.close();
     const p = r.landmarks && r.landmarks[0];
     // Pixel statt normierter Werte, sonst stimmen die Winkel nicht
-    postMessage({ id: d.id, ok: { w, h, L: p ? p.map(q => [q.x * w, q.y * h, q.visibility ?? 1]) : null } });
+    postMessage({ id: d.id, ok: { w, h, ms, L: p ? p.map(q => [q.x * w, q.y * h, q.visibility ?? 1]) : null } });
   } catch (e) { try { d.bmp && d.bmp.close(); } catch {} postMessage({ id: d.id, err: String(e && e.message || e) }); }
 };

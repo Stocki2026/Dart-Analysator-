@@ -36,7 +36,11 @@
     const E = R.einstellungen; let w = throws.filter(t => t.time > jetzt - FENSTER);
     if (w.length < E.min_serie) w = throws.slice(-200);
     if (w.length < E.min_serie) return { grund: 'wuerfe', n: w.length, braucht: E.min_serie, liste: [] };
-    const ref = vorbild(R, throws), alle = throws.map(t => F.zeile(t, R));
+    return { grund: null, n: w.length, ...bewerte(R, w, throws, checks) };
+  }
+  /* Fehler in den Würfen w, gemessen am Vorbild aus throws. Auch für die Tagesanalyse. */
+  function bewerte(R, w, throws, checks) {
+    const E = R.einstellungen, ref = vorbild(R, throws), alle = throws.map(t => F.zeile(t, R));
     let l = [];
     for (const regel of R.regeln) {
       const h = haeufigkeit(R, regel, w, ref, checks); if (!h) continue;
@@ -46,7 +50,7 @@
     }
     l = l.filter(x => !l.some(y => y.regel.id === GEGENTEIL[x.regel.id] && (y.anteil > x.anteil || (y.anteil === x.anteil && y.regel.id < x.regel.id))));
     l.sort((a, b) => (a.status !== 'ursache') - (b.status !== 'ursache') || b.anteil - a.anteil || a.regel.prioritaet - b.regel.prioritaet);
-    return { grund: null, vorlaeufig: !ref, n: w.length, liste: l };
+    return { vorlaeufig: !ref, liste: l };
   }
   function neuerPlan(f, arm, klasse, jetzt) {
     return { erstellt: jetzt, arm, klasse, vorlaeufig: f.vorlaeufig, punkte: f.liste.slice(0, PUNKTE).map(x => ({ id: x.regel.id, status: x.status })), i: 0, einheiten: 0, seit: jetzt, einheitSeit: jetzt, geuebt: false };
@@ -67,6 +71,6 @@
     const p = (a.k + b.k) / (a.n + b.n), se = Math.sqrt(p * (1 - p) * (1 / a.n + 1 / b.n)), z = se ? (a.anteil - b.anteil) / se : 0;
     return { vorher: a, seither: b, urteil: z >= 1.96 ? 'besser' : z <= -1.96 ? 'schlechter' : 'offen' };
   }
-  const api = { EINHEITEN, haeufigkeit, vorbild, fehler, neuerPlan, weiter, wirkung };
+  const api = { EINHEITEN, haeufigkeit, vorbild, fehler, bewerte, neuerPlan, weiter, wirkung };
   if (node) module.exports = api; else root.Training = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -16,13 +16,13 @@ Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen 
 3. **Kameras starten**, den Kamerazugriff erlauben und werfen. Würfe werden von selbst erkannt.
 4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
 
-| Ab wann | Was du siehst |
-|---|---|
-| 1 Wurf | Auffälligkeiten nach groben Richtwerten, eine Übung und die Wiederholung in Zeitlupe |
-| 9 Würfe und 20 Treffer | Vergleich mit deinen eigenen besten Würfen |
-| 30 Treffer | Prüfung, welche Abweichung mit deinen Fehlwürfen zusammenhängt |
+## Nach dem Wurf
+Du siehst sofort deine Armbewegung mit Verlauf, etwa 5 Sekunden lang. Die Dauer stellst du unter **Einstellungen** ein. Das Programm verfolgt den ganzen Körper mit beiden Armen. Die genaue Auswertung läuft nebenher, du kannst gleich weiterwerfen.
 
-![Serie und Ursachen mit Beispielwerten](bilder/serie.png)
+## Tagesanalyse
+Tipps bekommst du nur, wenn du die **Tagesanalyse** öffnest. Ab 9 Würfen und 20 Treffern vergleicht sie dich mit deinen eigenen besten Würfen, ab 30 Treffern prüft sie, welche Abweichung mit deinen Fehlwürfen zusammenhängt.
+
+![Tagesanalyse mit Beispielwerten](bilder/tag.png)
 
 ## Mehrere Personen
 Unter **Personen** legst du für alle, die mitwerfen, ein Profil an. Jede Person hat eigene Würfe, Ziele und Auswertungen. Beim Einlernen wirft sie drei Darts. Danach ordnet das Programm neue Würfe selbst zu, und wenn es unsicher ist, fragt es nach. Eine falsche Zuordnung lässt sich beim Wurf ändern.
@@ -38,8 +38,8 @@ Unter **Treffer** wählst du, woher die Treffer kommen. Korrigieren von Hand geh
 
 ![Trefferquellen](bilder/treffer.png)
 
-## Fortschritt und Training
-**Fortschritt** zeigt über Tage und Wochen, ob du genauer und gleichmäßiger wirst. **Training** macht aus deinen häufigsten Abweichungen einen Übungsplan. Mit **Vergleich** legst du einen Wurf über deinen besten.
+## Fortschritt
+**Fortschritt** zeigt über Tage und Wochen, ob du genauer und gleichmäßiger wirst. Mit **Vergleich** legst du einen Wurf über deinen besten.
 
 ![Fortschritt mit Beispielwerten](bilder/fortschritt.png)
 
@@ -54,6 +54,7 @@ Tempo und Wurfrichtung misst das Programm erst ab 100 Bildern pro Sekunde. Dafü
 - Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras. Die EXE lief dort in einer Windows-Nachbildung (Wine). **Auf einem echten Windows-Rechner ist sie noch nicht getestet.**
 - Die automatischen Treffer sind noch nicht mit einem echten Scolia-Automaten und nicht mit einer echten Webcam an der Scheibe geprüft.
 - Die Personenerkennung ist mit zwei Personen aus Testvideos geprüft, aber noch nicht mit mehreren Personen vor derselben Kamera. Sie kann sich irren, vor allem bei ähnlicher Statur und Kleidung.
+- Der Abgleich mehrerer Kameras ist nur mit künstlichen Daten geprüft.
 - Winkel sind Schätzungen aus dem Bild. Die Grenzwerte sind Startwerte.
 - Den genauen Moment des Loslassens und den Griffdruck misst das Programm nicht.
 - Die Tipps stammen aus Studien und von Trainern. Die Quellen stehen im Programm unter **Hilfe**.

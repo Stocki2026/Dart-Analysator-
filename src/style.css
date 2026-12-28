@@ -58,3 +58,4 @@ dialog{background:var(--pan);color:var(--tx);border:1px solid var(--line);border
 .quellen{display:grid;gap:8px;margin:12px 0 22px}.quellen label{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.quellen label.on{border-color:var(--sis);background:var(--pan)}.quellen input{margin:5px 0 0;accent-color:var(--sis)}.quellen span span{display:block}#treffer input[type=text],#treffer input[type=password]{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:0}
 #setupCv{width:100%;border-radius:8px;display:block;margin:10px 0}#treffer .row{margin:10px 0}
 header button{white-space:nowrap}header nav button{padding:6px 9px}
+.tagwahl{justify-content:space-between}.tagwahl h2{color:var(--tx);margin:0}.tagwahl select{max-width:none}#tag .main .big{margin:12px 0 14px}

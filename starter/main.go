@@ -136,7 +136,7 @@ func main() {
 
 	if b := browser(); b != "" {
 		profil := filepath.Join(os.Getenv("LocalAppData"), "Dartwurf-Analysator")
-		if err := exec.Command(b, "--app="+seite, "--user-data-dir="+profil, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--window-size=1360,900").Run(); err != nil {
+		if err := exec.Command(b, "--app="+seite, "--user-data-dir="+profil, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--force_high_performance_gpu", "--window-size=1360,900").Run(); err != nil {
 			if _, ende := err.(*exec.ExitError); !ende {
 				meldung("Das Fenster lässt sich nicht öffnen: " + err.Error())
 				return

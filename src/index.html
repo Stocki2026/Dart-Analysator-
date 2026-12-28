@@ -5,9 +5,8 @@
   <img src="icon.png" alt="" width="30" height="30"><h1>Dartwurf-Analysator</h1>
   <nav>
     <button data-view="werfen" class="on">Werfen</button>
-    <button data-view="serie">Serie und Ursachen</button>
+    <button data-view="tag">Tagesanalyse</button>
     <button data-view="fortschritt">Fortschritt</button>
-    <button data-view="training">Training</button>
     <button data-view="kameras">Kameras</button>
     <button data-view="treffer">Treffer</button>
     <button data-view="hilfe">Hilfe</button>
@@ -62,7 +61,7 @@
   </aside>
 </main>
 
-<main id="v-serie" class="view" hidden><div class="col" id="serie"></div></main>
+<main id="v-tag" class="view" hidden><div class="col" id="tag"></div></main>
 
 <main id="v-fortschritt" class="view" hidden><div class="col" id="fortschritt"></div></main>
 <main id="v-training" class="view" hidden><div class="col" id="training"></div></main>
@@ -107,9 +106,11 @@
     <label for="vMode">Sprachausgabe</label><select id="vMode"></select>
     <label for="vName">Stimme</label><select id="vName"></select>
     <label for="vRate">Sprechtempo</label><select id="vRate"><option value="0.85">Langsam</option><option value="1">Normal</option><option value="1.2">Schnell</option></select>
+    <label for="verlaufDauer">Armbewegung nach dem Wurf zeigen</label><select id="verlaufDauer"><option value="0">Aus</option><option value="2">2 Sekunden</option><option value="3">3 Sekunden</option><option value="4">4 Sekunden</option><option value="5">5 Sekunden</option><option value="6">6 Sekunden</option><option value="8">8 Sekunden</option><option value="10">10 Sekunden</option><option value="15">15 Sekunden</option></select>
   </div>
   <p class="note" id="vNone" hidden>Auf diesem Rechner ist keine deutsche Stimme installiert. In Windows findest du sie unter Einstellungen, Zeit und Sprache, Spracherkennung, Stimmen hinzufügen.</p>
-  <p class="small">Wurfarm und Körpergröße stehen jetzt unter „Personen“. Tipps nach jedem Wurf lenken leicht ab, deshalb ist die Serie voreingestellt.</p>
+  <p class="small" id="rechnet"></p>
+  <p class="small">Wurfarm und Körpergröße stehen jetzt unter „Personen“. Tipps gibt es nur in der Tagesanalyse, nie nach einem Wurf.</p>
   <div class="row"><button type="button" id="vTest">Stimme anhören</button><button class="primary" value="ok">Fertig</button></div>
 </form></dialog>
 
@@ -144,5 +145,5 @@
   <p id="vidFps"></p>
   <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Auswerten</button></div>
 </form></dialog>
-<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="personen.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="app.js"></script><script src="entwicklung.js"></script><script src="vergleich-ansicht.js"></script><script src="trefferui.js"></script>
+<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="personen.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="tagesrechnung.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="koerper.js"></script><script src="app.js"></script><script src="raumabgleich.js"></script><script src="entwicklung.js"></script><script src="tagesanalyse.js"></script><script src="vergleich-ansicht.js"></script><script src="trefferui.js"></script>
 </body></html>

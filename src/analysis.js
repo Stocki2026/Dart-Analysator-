@@ -254,6 +254,6 @@
     };
   }
 
-  const api = { ARM, ThrowDetector, analyzeSide, analyzeFront, jointAngle, median, mean, sd, FOREARM };
+  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeFront, jointAngle, median, mean, sd, FOREARM };
   if (typeof module !== 'undefined') module.exports = api; else root.Analysis = api;
 })(typeof self !== 'undefined' ? self : this);
