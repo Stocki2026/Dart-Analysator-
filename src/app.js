@@ -490,6 +490,23 @@ function wiederhole({ wann: w, ids }) {
   });
 }
 cv.addEventListener('click', () => verlauf.stop());
+/* Kamerabild im Vollbild. Verweigert der Browser es, füllt das Bild wenigstens das ganze Fenster. */
+const buehne = $('#stage'), istVoll = () => document.fullscreenElement === buehne || buehne.classList.contains('voll');
+async function vollbild() {
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  else if (buehne.classList.contains('voll')) buehne.classList.remove('voll');
+  else try { await buehne.requestFullscreen({ navigationUI: 'hide' }); } catch { buehne.classList.add('voll'); }
+  vollZeigen();
+}
+function vollZeigen() { $('#voll').textContent = istVoll() ? 'Vollbild beenden' : 'Vollbild'; ruhe(); }
+function ruhe() { buehne.classList.remove('ruhe'); clearTimeout(ruhe.uhr); if (istVoll()) ruhe.uhr = setTimeout(() => buehne.classList.add('ruhe'), 3000); } // Maus und Knopf verschwinden, solange du wirfst
+$('#voll').onclick = e => { e.currentTarget.blur(); vollbild(); };
+cv.addEventListener('dblclick', vollbild); buehne.addEventListener('pointermove', ruhe); document.addEventListener('fullscreenchange', vollZeigen);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && buehne.classList.contains('voll')) vollbild();
+  if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest('input,select,textarea') || !buehne.getClientRects().length) return;
+  e.preventDefault(); vollbild();
+});
 const pick = L => { const k = Analysis.ARM[S.arm]; return { sh: L[k.sh], el: L[k.el], wr: L[k.wr] }; };
 function drawLive(bmp, plain, ohne) {
   fit(bmp.width, bmp.height); g.drawImage(bmp, 0, 0); if (!plain) boegen.zeichne(g, cv.width, cv.height);

@@ -16,8 +16,8 @@ app.whenReady().then(() => {
   const ours = url => String(url).startsWith('dart://app');
   // Nichts verlässt den Rechner, außer die Person verbindet selbst ihren Scolia-Automaten
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, cb) => cb({ cancel: new URL(d.url).origin !== 'wss://game.scoliadarts.com' }));
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' && ours(wc.getURL())));
-  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => perm === 'media' && ours(origin));
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'fullscreen'].includes(perm) && ours(wc.getURL())));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ['media', 'fullscreen'].includes(perm) && ours(origin));
   const win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 980, minHeight: 640, backgroundColor: '#15191a', autoHideMenuBar: true, title: 'Dartwurf-Analysator',
     icon: path.join(SRC, 'icon.png'),

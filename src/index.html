@@ -22,11 +22,12 @@
       <button id="camBtn" class="primary">Kameras starten</button>
       <button id="fileBtn">Video öffnen</button><button id="mitBtn" title="Mitschnitte ansehen, abschalten oder löschen">Mitschnitte</button><input id="file" type="file" accept="video/*,.mov,.mp4,.mkv,.webm" hidden>
     </div>
-    <div class="stage">
+    <div class="stage" id="stage">
       <canvas id="cv" width="1280" height="720"></canvas>
       <video id="vSide" muted playsinline hidden></video><div id="thumbs"></div>
       <div id="empty"><p class="big">Stell die Kamera seitlich neben deinen Wurfarm.</p><p>Kopf, Hüfte und der ganze Arm müssen im Bild sein, etwa 2 m Abstand. Danach wirfst du einfach. Jeder Wurf wird von selbst erkannt.</p></div>
       <div id="status"></div>
+      <button id="voll" title="Taste F oder Doppelklick ins Bild">Vollbild</button>
       <div id="doch" class="note" hidden>Diese Bewegung sah nicht nach einem Wurf aus und zählt nicht. <button id="dochBtn">Doch ein Wurf</button></div>
       <div id="prog" hidden><div class="pt"></div><div class="pb"><i></i></div><button id="cancel">Abbrechen</button></div>
     </div>

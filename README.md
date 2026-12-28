@@ -20,7 +20,7 @@ Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen 
 4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
 
 ## Nach dem Wurf
-Die Bewegung deiner Wurfhand bleibt als farbiger Bogen im Bild stehen, vom Heben des Arms bis zum Ende: Wurf 1 blau, Wurf 2 orange, Wurf 3 pink. 3 Sekunden nach dem dritten Bogen verschwinden sie. Dazu läuft die Armbewegung in Zeitlupe. Wann und wie lange, stellst du unter **Einstellungen** ein, dort lässt sich die Wiederholung auch ganz abschalten.
+Die Bewegung deiner Wurfhand bleibt als farbiger Bogen im Bild stehen, vom Heben des Arms bis zum Ende: Wurf 1 blau, Wurf 2 orange, Wurf 3 pink. 3 Sekunden nach dem dritten Bogen verschwinden sie. Mit **Vollbild** oben rechts im Bild, der Taste F oder einem Doppelklick füllt die Kamera den ganzen Bildschirm. Dazu läuft die Armbewegung in Zeitlupe. Wann und wie lange, stellst du unter **Einstellungen** ein, dort lässt sich die Wiederholung auch ganz abschalten.
 
 Jeder erkannte Wurf wird eingetragen, auch wenn der Arm kurz schlecht zu sehen war. Dann fehlen nur einzelne Messwerte, und das Programm sagt es dir. Winken und Jubeln sortiert es meist aus, Darts reichen oder ziehen nur zum Teil. War es doch ein Wurf, klickst du innerhalb von 20 Sekunden auf **Doch ein Wurf**.
 
