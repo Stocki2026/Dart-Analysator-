@@ -12,19 +12,19 @@ function trage(id, h) {
   if (h.daneben) { t.skip = true; t.grund = h.grund || 'Nicht auf der Scheibe'; } else t.hit = alsHit(h, t);
   save(); renderHit(); renderThrows(); if (typeof Entwicklung !== "undefined") Entwicklung.zeichne();
 }
-const ZEIT = { kamera: { min: -100, max: 1800, typisch: 400 }, scolia: { min: 0, max: 7000, typisch: 1500 } };
+const ZEIT = { schirm: { min: 0, max: 8000, typisch: 2000 }, kamera: { min: -100, max: 1800, typisch: 400 }, scolia: { min: 0, max: 7000, typisch: 1500 } };
 let zu = new Treffer.Zuordnung(trage, ZEIT.kamera);
 const wurfGemeldet = (id, t) => { if (trefferQuelle() !== 'hand') zu.wurf(id, t); };
 const wurfVerworfen = id => { zu.weg(id); T.vorab.delete(id); };
 const wurfFertig = th => { const h = T.vorab.get(th.id); if (h) { T.vorab.delete(th.id); if (h.daneben) { th.skip = true; th.grund = h.grund || 'Nicht auf der Scheibe'; } else th.hit = alsHit(h, th); save(); } };
-const WOHER = { scolia: 'vom Automaten', kamera: 'von der Kamera' };
+const WOHER = { schirm: 'vom Scolia-Bildschirm', scolia: 'vom Automaten', kamera: 'von der Kamera' };
 const trefferText = t => t.hit ? `${field(t.hit.x, t.hit.y)}${t.hit.auto ? `, ${WOHER[t.hit.quelle] || 'automatisch'} erkannt` : ', von Hand eingetragen'}${t.hit.auto && t.hit.sicher === false ? '. Die Lage ist unsicher, bitte prüfen' : ''}` : t.grund || '';
 
 /* ---------- Scolia ---------- */
 const scolia = new Treffer.Scolia({ treffer: h => { if (trefferQuelle() === 'scolia' && S.running) zu.ein(h, performance.now()); T.letzter = h.daneben ? h.grund : field(h.x, h.y); zeigeStand(); }, stand: (c, x) => { T.stand = [c, x]; zeigeStand(); } });
 function zeigeStand() { const p = $('#scStand'); if (!p) return; p.className = 'tag ' + T.stand[0]; p.textContent = T.stand[1] + (T.letzter ? ` Letzter Treffer: ${T.letzter}.` : ''); }
 function scoliaStart() { const z = store.get('scolia', null); if (trefferQuelle() === 'scolia' && z && z.an && z.serie && z.schluessel) scolia.verbinde(z.serie, z.schluessel); else scolia.trenne(); }
-function setzeQuelle(q) { T.quelle = q; store.set('trefferquelle', q); zu = new Treffer.Zuordnung(trage, ZEIT[q] || ZEIT.kamera); T.wach.clear(); scoliaStart(); renderTreffer(); }
+function setzeQuelle(q) { T.quelle = q; store.set('trefferquelle', q); zu = new Treffer.Zuordnung(trage, ZEIT[q] || ZEIT.kamera); T.wach.clear(); if (q !== 'schirm') Schirm.stopp(); T.setup?.bmp?.close(); T.setup = null; scoliaStart(); renderTreffer(); }
 
 /* ---------- Kamera an der Scheibe ---------- */
 const rechner = { n: 0, p: new Map(), ruf(m, tr) { if (!this.w) { this.w = new Worker('scheibenworker.js'); this.w.onmessage = ({ data: d }) => { const q = this.p.get(d.id); this.p.delete(d.id); d.err ? q[1](new Error(d.err)) : q[0](d.ok); }; this.w.onerror = e => { for (const q of this.p.values()) q[1](new Error(e.message)); this.p.clear(); this.w = null; }; } return new Promise((a, b) => { m.id = ++this.n; this.p.set(m.id, [a, b]); this.w.postMessage(m, tr); }); } };
@@ -79,13 +79,15 @@ async function neuerDart(c, w, seit, t, bmp) {
 const scheibeAus = id => { const w = T.wach.get(id); if (w) { w.vor?.close(); T.wach.delete(id); } };
 
 /* ---------- Ansicht "Treffer" ---------- */
-const QUELLEN = [['scolia', 'Scolia-Automat', 'Genaue Lage direkt vom Automaten. Du brauchst einen Zugang von Scolia.'], ['kamera', 'Kamera an der Scheibe', 'Eine Webcam schräg vor der Scheibe erkennt, wo der Dart steckt.'], ['hand', 'Von Hand', 'Du klickst nach dem Wurf an, wo der Dart steckt.']];
+const einrichtCam = () => trefferQuelle() === 'schirm' ? Schirm.c : scheibenCam();
+const QUELLEN = [['scolia', 'Scolia-Automat', 'Genaue Lage direkt vom Automaten. Du brauchst einen Zugang von Scolia.'], ['schirm', 'Kamera auf den Scolia-Bildschirm', 'Eine Webcam filmt den Bildschirm, auf dem Scolia die Treffer zeigt. Ohne Zugangsschlüssel.'], ['kamera', 'Kamera an der Scheibe', 'Eine Webcam schräg vor der Scheibe erkennt, wo der Dart steckt.'], ['hand', 'Von Hand', 'Du klickst nach dem Wurf an, wo der Dart steckt.']];
 function renderTreffer() {
   const q = trefferQuelle(), box = $('#treffer'), kids = [el('h2', { textContent: 'Woher kommen deine Treffer?' }), el('p', { textContent: 'Anklicken und Korrigieren von Hand geht immer, egal was du wählst.' }),
     el('div', { className: 'quellen' }, ...QUELLEN.map(([id, n, d]) => { const i = el('input', { type: 'radio', name: 'quelle', value: id, checked: q === id }); i.onchange = () => setzeQuelle(id); return el('label', { className: q === id ? 'on' : '' }, i, el('span', {}, el('b', { textContent: n }), el('span', { className: 'small', textContent: d }))); }))];
   if (q === 'scolia') kids.push(...scoliaFelder());
+  if (q === 'schirm') kids.push(...Schirm.felder());
   if (q === 'kamera') kids.push(...kameraFelder());
-  box.replaceChildren(...kids); zeigeStand(); if (q === 'kamera') malSetup();
+  box.replaceChildren(...kids); zeigeStand(); if (q === 'schirm') Schirm.zeige(); if (q === 'kamera' || q === 'schirm') malSetup();
 }
 function scoliaFelder() {
   const z = store.get('scolia', {}), s = el('input', { id: 'scSerie', type: 'text', value: z.serie || '', autocomplete: 'off' }), k = el('input', { id: 'scKey', type: 'password', value: z.schluessel || '', autocomplete: 'off' });
@@ -102,24 +104,27 @@ function scoliaFelder() {
 function kameraFelder() {
   const c = scheibenCam();
   if (!c) return [el('h2', { textContent: 'Kamera hinzufügen' }), el('p', { textContent: 'Keine deiner Kameras hängt an der Position „Dartscheibe“. Empfohlen: 97 cm vor der Scheibe, 90 cm neben der Wurflinie auf der Gegenseite des Wurfarms, 1,9 m hoch.' }), el('button', { className: 'primary', textContent: 'Kamera an der Dartscheibe hinzufügen', on: () => { addCam('scheibe'); renderTreffer(); } })];
-  const u = T.setup;
-  return [el('h2', { textContent: 'Scheibe einrichten' }), el('p', { textContent: 'Zieh alle Darts heraus und nimm ein Bild auf. Das Programm sucht die Scheibe selbst. Das ganze gezeichnete Gitter muss auf den Drähten liegen und die 20 oben an der richtigen Stelle stehen.' }),
+  return [el('h2', { textContent: 'Scheibe einrichten' }), el('p', { textContent: 'Zieh alle Darts heraus und nimm ein Bild auf. Das Programm sucht die Scheibe selbst. Das ganze gezeichnete Gitter muss auf den Drähten liegen und die 20 oben an der richtigen Stelle stehen.' }), ...einrichten(c),
+    el('p', { className: 'small', textContent: 'Die Kamera muss danach fest hängen bleiben. Kleine Verschiebungen gleicht das Programm beim Start aus. Verdeckt ein Dart die Spitze eines anderen, ist die Lage unsicher und du siehst einen Hinweis.' })];
+}
+function einrichten(c) {
+  const u = T.setup; return [
     el('div', { className: 'row' }, el('button', { className: u ? '' : 'primary', textContent: u ? 'Neues Bild' : 'Bild aufnehmen und Scheibe suchen', on: setupStart }),
       u ? el('button', { textContent: 'Vier Punkte selbst anklicken', on: () => { u.klicks = []; u.lage = null; renderTreffer(); } }) : null,
       u && u.lage ? el('button', { textContent: 'Die 20 ist woanders: weiterdrehen', on: () => { const d = Scheibe.drehen(Scheibe.Lage.aus(u.lage), 36); u.lage = { ...d.json, rest: u.lage.rest, guete: u.lage.guete }; renderTreffer(); } }) : null,
-      u && u.lage ? el('button', { className: 'primary', textContent: 'Gitter passt, speichern', on: () => { merkeLage(c, u.lage); u.bmp.close(); T.setup = null; T.gespeichert = true; scheibeAus(c.id); renderTreffer(); } }) : null),
-    el('p', { id: 'setupText', textContent: setupText(c) }), u ? el('canvas', { id: 'setupCv' }) : '',
-    el('p', { className: 'small', textContent: 'Die Kamera muss danach fest hängen bleiben. Kleine Verschiebungen gleicht das Programm beim Start aus. Verdeckt ein Dart die Spitze eines anderen, ist die Lage unsicher und du siehst einen Hinweis.' })];
+      u && u.lage ? el('button', { className: 'primary', textContent: 'Gitter passt, speichern', on: () => { merkeLage(c, u.lage); u.bmp.close(); T.setup = null; T.gespeichert = true; if (c === Schirm.c) Schirm.neu(); else scheibeAus(c.id); renderTreffer(); } }) : null),
+    el('p', { id: 'setupText', textContent: setupText(c) }), u ? el('canvas', { id: 'setupCv' }) : ''];
 }
 function setupText(c) {
   const u = T.setup;
   if (!u) return T.lagen[c.id] ? (T.gespeichert ? 'Gespeichert. Du kannst werfen.' : 'Die Scheibe ist eingerichtet.') : '';
   if (u.fehler) return u.fehler; if (u.sucht) return 'Scheibe wird gesucht …';
-  if (u.klicks) return `Punkt ${u.klicks.length + 1} von 4: Klick auf den Draht zwischen ${Scheibe.ECKEN[u.klicks.length].name}, ganz außen am schmalen Doppelring.`;
-  return u.lage.guete > 0.72 ? 'Scheibe gefunden. Liegt das Gitter auf den Drähten?' : 'Das Gitter passt nicht gut. Klick die vier Punkte noch einmal an oder sorg für mehr Licht.';
+  if (u.klicks) return `Punkt ${u.klicks.length + 1} von 4: Klick auf die Linie zwischen ${Scheibe.ECKEN[u.klicks.length].name}, ganz außen am schmalen Doppelring.`;
+  if (u.lage.klick) return 'Liegt das Gitter genau auf den Linien? Sonst klick die vier Punkte noch einmal an.';
+  return u.lage.guete > 0.72 ? 'Scheibe gefunden. Liegt das Gitter genau auf den Linien?' : 'Das Gitter passt nicht gut. Klick die vier Punkte noch einmal an oder sorg für mehr Licht.';
 }
 async function setupStart() {
-  const c = scheibenCam(); let cam = extra.get(c.id), eigen = null; T.gespeichert = false; T.setup?.bmp?.close(); T.setup = null;
+  const c = einrichtCam(); let cam = c === Schirm.c ? Schirm.cam : extra.get(c.id), eigen = null; T.gespeichert = false; T.setup?.bmp?.close(); T.setup = null;
   const aus = $('#setupText'); aus.textContent = 'Bild wird aufgenommen …';
   try {
     if (!cam || !cam.on) { if (!c.dev) throw new Error('Wähl zuerst unter „Kameras“ das Gerät für diese Position.'); const v = document.createElement('video'); v.muted = true; v.playsInline = true; cam = eigen = new Cam(v, 1280, 15); await cam.start(c.dev); }
@@ -143,11 +148,11 @@ function malSetup() {
   cv.style.cursor = u.klicks ? 'crosshair' : 'default';
   cv.onclick = async e => {
     if (!u.klicks || u.sucht) return; const r = cv.getBoundingClientRect(); u.klicks.push([(e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height]);
-    if (u.klicks.length < 4) { $('#setupText').textContent = setupText(scheibenCam()); return malSetup(); }
+    if (u.klicks.length < 4) { $('#setupText').textContent = setupText(einrichtCam()); return malSetup(); }
     const roh = Scheibe.ausPunkten(u.klicks, w, h); u.klicks = null;
-    if (!roh || roh.gespiegelt) { u.klicks = []; renderTreffer(); $('#setupText').textContent = 'Die Reihenfolge der Punkte passt nicht. Bitte noch einmal. ' + setupText(scheibenCam()); return; }
+    if (!roh || roh.gespiegelt) { u.klicks = []; renderTreffer(); $('#setupText').textContent = 'Die Reihenfolge der Punkte passt nicht. Bitte noch einmal. ' + setupText(einrichtCam()); return; }
     const b = await kopie(u.bmp); let l = null; try { l = await rechner.ruf({ cmd: 'verfeinern', bild: b, lage: roh.json }, [b]); } catch { /* dann gelten die Klicks */ }
-    if (T.setup !== u) return; u.lage = l && l.guete > 0.6 ? l : { ...roh.json, guete: 0 }; renderTreffer();
+    if (T.setup !== u) return; u.lage = l && l.guete > 0.6 ? l : { ...roh.json, guete: 0, klick: einrichtCam() === Schirm.c }; renderTreffer();
   };
 }
 boot.then(() => { renderTreffer(); scoliaStart(); });

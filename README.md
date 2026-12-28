@@ -37,6 +37,7 @@ Unter **Treffer** wählst du, woher die Treffer kommen. Korrigieren von Hand geh
 
 - **Scolia-Automat:** Du brauchst einen eigenen Zugangsschlüssel von Scolia. Er wird nur in deinem Browser gespeichert. Das Programm empfängt nur Treffer und ändert nichts am Automaten.
 - **Kamera an der Scheibe:** Eine zusätzliche Webcam schräg vor der Scheibe erkennt, wo der Dart steckt.
+- **Kamera auf den Scolia-Bildschirm:** Eine zweite Webcam filmt den Bildschirm, auf dem Scolia die Scheibe mit den Treffern zeigt. In der Browser-Fassung kannst du auch das Fenster freigeben. Das Programm wertet nur das sichtbare Bild auf deinem Gerät aus und fragt nichts bei Scolia ab. Wichtig: Scolia verbietet in seinen Nutzungsbedingungen (Abschnitt 7.1) das automatische Auslesen und kann dein Konto einschränken.
 - **Von Hand:** Du klickst den Treffer an.
 
 ![Trefferquellen](bilder/treffer.png)
@@ -55,7 +56,7 @@ Tempo und Wurfrichtung misst das Programm erst ab 100 Bildern pro Sekunde. Dafü
 
 ## Stand und Grenzen
 - Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras. Die EXE lief dort in einer Windows-Nachbildung (Wine). **Auf einem echten Windows-Rechner ist sie noch nicht getestet.**
-- Die automatischen Treffer sind noch nicht mit einem echten Scolia-Automaten und nicht mit einer echten Webcam an der Scheibe geprüft.
+- Die automatischen Treffer sind noch nicht mit einem echten Scolia-Automaten und nicht mit einer echten Webcam an der Scheibe oder vor dem Scolia-Bildschirm geprüft.
 - Die Personenerkennung ist mit zwei Personen aus Testvideos geprüft, aber noch nicht mit mehreren Personen vor derselben Kamera. Sie kann sich irren, vor allem bei ähnlicher Statur und Kleidung.
 - Der Abgleich mehrerer Kameras ist nur mit künstlichen Daten geprüft.
 - Winkel sind Schätzungen aus dem Bild. Die Grenzwerte sind Startwerte.

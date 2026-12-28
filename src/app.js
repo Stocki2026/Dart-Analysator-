@@ -67,10 +67,10 @@ class Wurfmelder {
 const KEEP = 2900;
 class Cam {
   constructor(video, width, fps, keep = KEEP) { this.keep = keep; this.v = video; this.width = width; this.want = fps; this.ring = []; this.on = false; this.onframe = null; }
-  async start(id) {
+  async start(id, strom = null) { // strom: schon freigegebener Bildschirm statt Kamera
     this.stop();
     const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: this.want } };
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: id ? { ...base, deviceId: { exact: id } } : base });
+    this.stream = strom || await navigator.mediaDevices.getUserMedia({ audio: false, video: id ? { ...base, deviceId: { exact: id } } : base });
     this.track = this.stream.getVideoTracks()[0];
     this.track.addEventListener('ended', () => { if (this.on) { this.stop(); this.onend && this.onend(); } });
     this.v.srcObject = this.stream; await this.v.play();
@@ -673,7 +673,7 @@ function renderAll() { renderResult(); renderThrows(); renderHit(); if (typeof E
 async function ansicht(v) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'training' ? 'tag' : v))); document.querySelectorAll('.view').forEach(x => { x.hidden = x.id !== 'v-' + v; });
   document.dispatchEvent(new CustomEvent('ansicht', { detail: v }));
-  if (v === 'treffer') renderTreffer(); if (v === 'kameras') { await listDevices(); renderCams(); }
+  if (v === 'treffer') { await listDevices().catch(() => {}); renderTreffer(); } if (v === 'kameras') { await listDevices(); renderCams(); }
 }
 document.querySelector('nav').onclick = e => { const v = e.target.dataset.view; if (v) ansicht(v); };
 $('#camBtn').onclick = () => S.running ? stopCams() : (cancelled = false, startCams());

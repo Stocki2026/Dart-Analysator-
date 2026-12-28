@@ -1,11 +1,11 @@
 {
   "name": "dartwurf-analysator",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Analysiert den Dartwurf per Kamera",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/synth.js && node test/entwicklung.js && node test/treffer.js && node test/personen.js && node test/raum.js && node test/tagesanalyse.js && node test/koerper.js",
+    "test": "node test/synth.js && node test/entwicklung.js && node test/treffer.js && node test/bildschirm.js && node test/personen.js && node test/raum.js && node test/tagesanalyse.js && node test/koerper.js",
     "exe": "bash starter/bauen.sh",
     "html": "node starter/html.js",
     "dist": "electron-builder --win portable --x64 --publish never"
