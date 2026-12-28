@@ -4,7 +4,7 @@ const de = Checks.de, sleep = ms => new Promise(r => setTimeout(r, ms));
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
 const S = {
   voice: store.get('voice', { mode: 'an', name: '', rate: 1 }),
-  personen: store.get('personen', []), person: store.get('person', null), auto: store.get('personAuto', true), proben: store.get('erkennung', {}), lernen: null, // Arm, Größe und Ziel siehe Personen
+  personen: store.get('personen', []), person: store.get('person', null), auto: store.get('personAuto', true), gaeste: store.get('gaeste', false), proben: store.get('erkennung', {}), lernen: null, // Arm, Größe und Ziel siehe Personen
   throws: store.get('throws', []), session: Date.now(), clips: new Map(), sel: null, mode: 'live', running: false, jobs: 0, t: 0, playing: false, setAim: false
 };
 if (S.voice.mode === 'serie' || S.voice.mode === 'wurf') S.voice.mode = 'an'; // frühere Einstellungen mit Tipps
@@ -220,22 +220,22 @@ function seite(sf, trigger, liste, height) {
   const l = liste.map(arm => ({ arm, r: Analysis.analyzeSide(sf, { arm, height, trigger }) })), ok = l.filter(x => !x.r.error);
   if (ok.length < 2) return ok[0] || l[0];
   const sicht = x => { const k = Analysis.ARM[x.arm]; return Analysis.median(sf.filter(f => f.L && f.t >= x.r.t.back && f.t <= x.r.t.end).map(f => Math.min(f.L[k.el][2], f.L[k.wr][2]))) || 0; };
-  return ok.sort((a, b) => sicht(b) - sicht(a))[0];
+  ok.sort((a, b) => sicht(b) - sicht(a)); return { ...ok[0], andere: ok[1] };
 }
 async function finish(sf, views, trigger, src, board, id = crypto.randomUUID()) {
-  const { r, arm } = seite(sf, trigger, arme(), S.height);
+  const { r, arm, andere } = seite(sf, trigger, arme(), S.height);
   if (r.error) { S.miss = performance.now(); S.missText = 'Wurf nicht auswertbar: ' + r.error; say(S.missText); return null; }
   const now = src === 'live' ? performance.timeOrigin + r.t.release : Date.now();
   const th = { id, time: now, rel: r.t.release, session: S.session, src, arm, h: S.height, q: r.quality, warn: r.warn, nr: 1, m: {}, p: null };
-  const probe = await merkmale(sf, r, arm, th), cut = f => f.filter(x => x.t >= r.t.aim - 350);
+  const probe = await merkmale(sf, r, arm, th, andere), cut = f => f.filter(x => x.t >= r.t.aim - 350);
   S.clips.set(th.id, { frames: cut(sf), r, board, trigger, roh: { sf, views }, views: [] });
   verlauf.genau(id, cut(sf), r.t, arm);
   if (probe) proben.set(th.id, probe);
   if (S.clips.size > 40) { const k = S.clips.keys().next().value; S.clips.delete(k); proben.delete(k); }
   messen(th); wurfFertig(th); S.throws.push(th);
   const wer = werWar(th, probe);
-  if (wer.id) { if (S.lernen) { S.lernen.rest--; S.lernen.rest > 0 ? renderPerson() : lernenEnde(true); } zuordnen(th, wer.id, wer.von, wer.sicher); }
-  else { save(); frage(); if (offene().length === 1 && src === 'live' && S.voice.mode === 'an') speak('Wer hat gerade geworfen?'); }
+  if (wer.id) { if (S.lernen) { S.lernen.rest--; S.lernen.rest > 0 ? renderPerson() : lernenEnde(true); } zuordnen(th, wer.id, wer.von, wer.sicher); if (wer.von === 'auto' && offene().length) nachziehen(); }
+  else { save(); frage(); }
   return th;
 }
 /* Messwerte mit Arm und Größe der Person. Solange die Bilder da sind, geht das auch nach dem Umordnen. */
@@ -259,44 +259,50 @@ function zaehlen(ab) {
 }
 
 /* ---------- Wer hat geworfen? ---------- */
-async function merkmale(sf, r, arm, th) {
+async function merkmale(sf, r, arm, th, andere) {
   if (!S.personen.some(p => p.erkennen)) return null; // ohne Einwilligung wird nichts berechnet
-  const z = Personen.zielbilder(sf, r), nimm = z.length > 3 ? [0, z.length >> 1, z.length - 1].map(i => z[i]) : z, f = [];
+  const z = Personen.zielbilder(sf, r), nimm = z.length > 3 ? [0, z.length >> 1, z.length - 1].map(i => z[i]) : z, f = [], fa = [];
   for (const x of nimm) {
     const b = await createImageBitmap(x.blob), c = new OffscreenCanvas(b.width, b.height), g2 = c.getContext('2d', { willReadFrequently: true }); g2.drawImage(b, 0, 0); b.close();
-    f.push(Personen.farben(g2.getImageData(0, 0, c.width, c.height).data, c.width, c.height, x.L, arm));
+    const d = g2.getImageData(0, 0, c.width, c.height).data; f.push(Personen.farben(d, c.width, c.height, x.L, arm)); if (andere) fa.push(Personen.farben(d, c.width, c.height, x.L, andere.arm));
   }
-  return { w: th.id, t: th.time, arm, k: Personen.masse(sf, r, arm), f: Personen.mittelFarben(f) };
+  const eine = (r, arm, f) => ({ w: th.id, t: th.time, arm, k: Personen.masse(sf, r, arm), f: Personen.mittelFarben(f) }), q = eine(r, arm, f);
+  if (andere) q.andere = eine(andere.r, andere.arm, fa); // falls links und rechts verwechselt wurden
+  return q;
 }
 function werWar(th, probe) {
   if (S.lernen) return { id: S.lernen.id, von: 'hand' };
   if (!S.auto) return { id: S.person, von: 'hand' };
   if (S.personen.length === 1) return { id: S.person, von: 'auto', sicher: 0 };
   if (!probe) return { id: null };
-  const v = S.throws[S.throws.indexOf(th) - 1], folgt = v && v.p && v.session === th.session && v.src === th.src && v.nr < 3 && (th.src === 'live' ? th.time - v.time : th.rel - v.rel) < 20000;
-  const e = Personen.erkenne(probe, S.personen, S.proben, folgt ? v.p : null); th.rang = e.rang.map(x => x.id);
+  const e = Personen.erkenne(probe, S.personen, S.proben, Personen.aufnahme(S.throws, S.throws.indexOf(th)), S.gaeste); th.rang = e.rang.map(x => x.id); th.vage = e.sicher;
   return { id: e.id, von: 'auto', sicher: e.sicher };
 }
 /* Wurf einer Person geben, daraus lernen und anzeigen */
 function zuordnen(th, id, von, sicher, still) {
   const P = person(id), q = proben.get(th.id); Personen.vergiss(S.proben, th.id);
-  if (q && P.erkennen && (von === 'hand' || sicher >= Personen.LERNEN)) { q.arm = P.arm; Personen.merke(S.proben, id, q, von === 'hand'); }
-  saveProben(); th.p = id; th.pvon = von; delete th.rang; if (th.hit) { th.hit.dx = th.hit.x - P.aim.x; th.hit.dy = th.hit.y - P.aim.y; }
+  if (q && P.erkennen && (von === 'hand' || sicher >= Personen.LERNEN)) { Personen.merke(S.proben, id, Personen.fuerArm(q, P.arm), von === 'hand'); }
+  saveProben(); th.p = id; th.pvon = von; delete th.rang; delete th.vage; if (th.hit) { th.hit.dx = th.hit.x - P.aim.x; th.hit.dy = th.hit.y - P.aim.y; }
   messen(th); zaehlen(S.throws.indexOf(th)); save(); frage();
   if (still) return;
   const neu = id !== S.person; if (neu) wechseln(id, true);
   select(th.id, th.src !== 'live'); announce(th, neu);
 }
 const offene = () => S.throws.filter(t => t.p === null);
+function nachziehen() { if (S.lernen || !S.auto) return; for (const t of offene()) { const q = proben.get(t.id); if (!q) continue; const e = werWar(t, q); if (e.id) zuordnen(t, e.id, 'auto', e.sicher, true); } }
 /* Nach einer Antwort lassen sich weitere offene Würfe oft von selbst zuordnen */
 function antwort(th, id) {
   zuordnen(th, id, 'hand', 1, th.session !== S.session);
-  for (const t of offene()) { const q = proben.get(t.id); if (!q) continue; const e = Personen.erkenne(q, S.personen, S.proben, null); if (e.id) zuordnen(t, e.id, 'auto', e.sicher, true); }
-  renderAll(); renderPerson(); meldePerson();
+  nachziehen(); renderAll(); renderPerson(); meldePerson();
 }
 let frageFuer = null;
 async function frage() {
-  const l = offene(), t = l[0], box = $('#werFrage'); box.hidden = !t; frageFuer = t && t.id; if (!t) return box.replaceChildren();
+  /* Der nächste Dart derselben Aufnahme klärt oft auch diesen. Deshalb erst nach kurzer Pause fragen, außer es wirft jemand ganz Unbekanntes. */
+  const jung = t => t.src === 'live' && t.vage > 0.3 ? 12000 - (performance.timeOrigin + performance.now() - t.time) : 0, alle = offene(), l = alle.filter(t => jung(t) <= 0), t = l[0], box = $('#werFrage'), neu = t && t.id !== frageFuer; clearTimeout(frage.uhr);
+  if (l.length < alle.length) frage.uhr = setTimeout(frage, 100 + Math.min(12000, ...alle.map(jung).filter(x => x > 0)));
+  box.hidden = !t; frageFuer = t && t.id;
+  if (neu && l.length === 1 && t.src === 'live' && t.session === S.session && S.voice.mode === 'an') speak('Wer hat gerade geworfen?');
+  if (!t) return box.replaceChildren();
   const c = S.clips.get(t.id), bild = c && c.frames.reduce((a, f) => Math.abs(f.t - c.r.t.aim) < Math.abs(a.t - c.r.t.aim) ? f : a), im = bild ? el('canvas', { width: 160, height: Math.round(160 * bild.h / bild.w) }) : null;
   const reihe = [...S.personen].sort((a, b) => ((t.rang || []).indexOf(a.id) + 1 || 99) - ((t.rang || []).indexOf(b.id) + 1 || 99));
   box.replaceChildren(...[im, el('div', {}, el('b', { textContent: 'Wer hat hier geworfen?' }), el('span', { className: 'small', textContent: (l.length > 1 ? ` ${l.length} Würfe sind offen.` : '') + (c ? '' : ` Wurf vom ${new Date(t.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}, das Bild ist nicht mehr da.`) }),
@@ -334,8 +340,9 @@ function zeigePersonen() {
         el('button', { type: 'button', textContent: 'Bearbeiten', on: async () => { await bearbeiten(p); zeigePersonen(); } }),
         el('button', { type: 'button', textContent: 'Löschen', disabled: S.personen.length < 2, title: S.personen.length < 2 ? 'Die letzte Person lässt sich nicht löschen' : '', on: () => entfernen(p) })));
   }));
-  if (!d.open) d.showModal();
+  $('#gaeste').checked = S.gaeste; if (!d.open) d.showModal();
 }
+$('#gaeste').onchange = e => { S.gaeste = e.target.checked; store.set('gaeste', S.gaeste); };
 $('#persBtn').onclick = zeigePersonen;
 $('#persNeu').onclick = async () => { const p = await bearbeiten(null); if (!p) return; if (p.erkennen) { $('#persDlg').close(); einlernen(p.id); } else zeigePersonen(); };
 const schliesst = d => new Promise(r => d.addEventListener('close', () => r(d.returnValue), { once: true }));

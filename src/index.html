@@ -94,7 +94,7 @@
   <h2>Deine Daten</h2>
   <p>Kamerabilder, Videos und Messwerte bleiben auf diesem Gerät. Das Programm schickt sie nie ins Internet. Nur wenn du unter „Treffer“ einen Scolia-Automaten verbindest, baut es eine Verbindung zu Scolia auf. Dorthin gehen nur deine Seriennummer und dein Zugangsschlüssel, zurück kommen deine Treffer. Dauerhaft gespeichert werden Messwerte, Treffer, dein Trainingsplan und die Bilder deines besten und deines gemerkten Wurfs für den Vergleich.</p>
   <h2>Mehrere Personen</h2>
-  <p>Leg unter „Personen“ für jede Person ein Profil an und lass sie zum Einlernen drei Darts werfen. Danach erkennt das Programm an Körpermaßen, Wurfstil, Kleidung und Haaren, wer wirft. An einem neuen Tag mit anderer Kleidung fragt es eher einmal nach. Sehr ähnliche Personen im gleichen Trikot kann es verwechseln. Einen falsch zugeordneten Wurf änderst du neben dem Ergebnis unter „Geworfen von“.</p>
+  <p>Leg unter „Personen“ für jede Person ein Profil an und lass sie zum Einlernen drei Darts werfen. Danach erkennt das Programm an Körpermaßen, Wurfstil, Kleidung und Haaren, wer wirft. An einem neuen Tag mit anderer Kleidung fragt es eher einmal nach. Ist es sich bei einem Dart nicht sicher, wartet es kurz ab, ob die nächsten Darts die Frage klären. Sehr ähnliche Personen im gleichen Trikot kann es verwechseln. Einen falsch zugeordneten Wurf änderst du neben dem Ergebnis unter „Geworfen von“.</p>
   <h2>Was das Programm nicht messen kann</h2>
   <ul id="nicht"></ul>
   <h2>Quellen</h2><ul id="quellen" class="src"></ul>
@@ -117,6 +117,7 @@
 <dialog id="persDlg"><form method="dialog">
   <h2>Personen</h2><ul id="persList"></ul>
   <p class="small">Jede Person hat eigene Würfe, ein eigenes Vorbild und eine eigene Auswertung. Mit dem Haken bei „automatisch“ ordnet das Programm jeden Wurf selbst zu und fragt nach, wenn es unsicher ist.</p>
+  <label class="chk"><input type="checkbox" id="gaeste"><span>Es werfen auch Gäste ohne Profil mit. Dann fragt das Programm öfter nach.</span></label>
   <div class="row"><button type="button" id="persNeu">Person hinzufügen</button><button class="primary" value="ok">Fertig</button></div>
 </form></dialog>
 

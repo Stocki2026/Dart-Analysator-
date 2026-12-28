@@ -17,7 +17,7 @@
   const MASSE = {
     unterarm: { s: 0.09, m: 0.48, g: 0.1 }, oberarm: { s: 0.07, m: 0.5, g: 0.1 }, hals: { s: 0.05, m: 0.4, g: 0.07 }, oberschenkel: { s: 0.07, m: 0.75, g: 0.11 },
     zielwinkel: { s: 15, m: 95, g: 19 }, umkehr: { s: 7, m: 57, g: 15 }, oberarm_neigung: { s: 11, m: -10, g: 18 }, streckung: { s: 6, m: 170, g: 10 }, ausholzeit: { s: 0.3, m: 6, g: 0.5 },
-    hoehe: { s: 0.02, g: 0.09, tag: true }, groesse: { s: 0.05, g: 0.17, tag: true }, stand: { s: 0.03, g: 0.08, tag: true }
+    hoehe: { s: 0.02, g: 0.09, tag: true }, groesse: { s: 0.05, g: 0.17, tag: true }, stand: { s: 0.03, g: 0.08, tag: true }, groesse_kopf: { s: 0.07, g: 0.17, tag: true } // Ersatz für groesse, wenn die Hüfte nicht zu sehen ist
   };
   const FARBE = { oberteil: 10, aermel: 6, hose: 7, haare: 6 };
 
@@ -43,14 +43,25 @@
     for (let i = 0; i <= 15; i++) for (let j = -3; j <= 3; j++) { const s = (von + (bis - von) * i / 15) * L, q = halb * j / 3; out.push([a[0] + ux * s - uy * q, a[1] + uy * s + ux * q]); }
     return out;
   }
+  /* Schulter, Hüfte und Rumpflänge. Ist die Hüfte nicht im Bild, wird sie aus Hals und Oberarm geschätzt,
+     sonst gäbe es bei nah stehender Kamera kaum Merkmale. */
+  function rumpf(L, arm, h) {
+    const k = A.ARM[arm], sh = L[k.sh], hip = L[k.hip], el = L[k.el], ear = L[k.ear];
+    if (!(sh[2] > 0.5)) return null;
+    if (hip[2] > 0.5 && hip[1] > sh[1] && (!h || hip[1] < h * 1.02)) { const R = dist(sh, hip); if (R > 20) return { sh, hip, R, echt: true }; }
+    const v = []; if (ear[2] > 0.5) v.push(dist(ear, sh) / MASSE.hals.m); if (el[2] > 0.5) v.push(dist(sh, el) / MASSE.oberarm.m);
+    const R = v.length ? mean(v) : 0;
+    return R > 20 ? { sh, hip: [sh[0], sh[1] + R, 0], R, echt: false } : null;
+  }
   /* Farben eines Bildes. d sind RGBA-Werte in Bildgröße w mal h, L die Körperpunkte in Pixeln */
   function farben(d, w, h, L, arm) {
-    const k = A.ARM[arm], sh = L[k.sh], hip = L[k.hip], el = L[k.el], ear = L[k.ear], kn = L[BEIN[arm]], R = dist(sh, hip), ok = (...p) => p.every(q => q && q[2] > 0.5), f = {};
-    if (!ok(sh, hip) || R < 20) return f;
-    f.oberteil = verteilung(d, w, h, streifen(sh, hip, 0.2, 0.85, 0.1 * R));
-    if (ok(el)) f.aermel = verteilung(d, w, h, streifen(sh, el, 0.15, 0.6, 0.04 * R));
-    if (ok(kn)) f.hose = verteilung(d, w, h, streifen(hip, kn, 0.2, 0.85, 0.07 * R));
-    if (ok(ear)) { const p = []; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i * i + j * j <= 25) p.push([ear[0] + i * 0.028 * R, ear[1] - 0.12 * R + j * 0.028 * R]); f.haare = verteilung(d, w, h, p); }
+    const k = A.ARM[arm], el = L[k.el], ear = L[k.ear], kn = L[BEIN[arm]], G = rumpf(L, arm, h), f = {};
+    if (!G) return f;
+    const { sh, hip, R } = G;
+    f.oberteil = verteilung(d, w, h, streifen(sh, hip, 0.2, G.echt ? 0.85 : 0.6, 0.1 * R));
+    if (el[2] > 0.5) f.aermel = verteilung(d, w, h, streifen(sh, el, 0.15, 0.6, 0.04 * R));
+    if (G.echt && kn[2] > 0.5) f.hose = verteilung(d, w, h, streifen(hip, kn, 0.2, 0.85, 0.07 * R));
+    if (ear[2] > 0.5) { const p = []; for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (i * i + j * j <= 25) p.push([ear[0] + i * 0.028 * R, ear[1] - 0.12 * R + j * 0.028 * R]); f.haare = verteilung(d, w, h, p); }
     for (const b in f) if (!f[b]) delete f[b];
     return f;
   }
@@ -73,6 +84,7 @@
       if (kn[2] > 0.6 && kn[1] < h) out.oberschenkel = dist(hip, kn) / R;
       if (h) out.groesse = Math.log(R / h);
     }
+    if (h && ear[2] > 0.5) out.groesse_kopf = Math.log((dist(ear, sh) + dist(sh, el)) / h);
     if (h) { out.hoehe = sh[1] / h; out.stand = hip[2] > 0.5 ? hip[0] / w : undefined; }
     const m = r.m; out.zielwinkel = m.zielwinkel; out.umkehr = m.ellbogen_winkel_umkehr; out.oberarm_neigung = m.oberarm_winkel_zielen; out.streckung = m.ellbogen_winkel_ende; if (m.ausholzeit > 0) out.ausholzeit = Math.log(m.ausholzeit);
     for (const n in out) if (!Number.isFinite(out[n])) delete out[n]; else out[n] = +out[n].toFixed(4);
@@ -81,39 +93,54 @@
 
   /* Abstand zweier Farbverteilungen: 0 gleich, 1 völlig verschieden */
   const abstand = (a, b) => { let s = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { s += Math.sqrt(a[i] * b[i]); x += a[i]; y += b[i]; } return Math.sqrt(Math.max(0, 1 - s / (Math.sqrt(x * y) || 1))); };
+  /* Stellwerte, an 58 echten Würfen aus fremden Videos eingestellt. fremd und fremdZu: wie leicht jemand ohne Profil in Frage
+     kommt, mit und ohne Gäste. farbe: ab diesem Farbabstand spricht es gegen die Person. stil: Untergrenze für einen einzelnen Wert, der von Wurf zu Wurf schwankt. serie: zweiter oder dritter Dart
+     derselben Aufnahme. arm: Die Erkennung verwechselt seitlich ab und zu links und rechts, deshalb kein Ausschluss. */
+  const W = { stil: -2, tagTief: -2.5, serie: 2.5, arm: -3, fremd: 0.6, fremdZu: 0.02, farbe: 0.4 };
   /* Logarithmus des Verhältnisses „diese Person“ zu „irgendwer“ */
   function punkte(probe, liste) {
     let sum = 0;
     const heute = liste.filter(q => Math.abs(probe.t - q.t) < TAG);
     for (const n in probe.k) {
-      const M = MASSE[n]; if (!M) continue;
+      const M = MASSE[n]; if (!M || (n === 'groesse_kopf' && probe.k.groesse != null && heute.some(q => q.k.groesse != null))) continue;
       const v = (M.tag ? heute : liste).map(q => q.k[n]).filter(x => x != null); if (!v.length) continue;
       const mu = mean(v), va = v.length > 1 ? v.reduce((s, x) => s + (x - mu) ** 2, 0) / (v.length - 1) : 0;
       const s2 = (6 * M.s ** 2 + (v.length - 1) * va) / (5 + v.length) * (1 + 1 / v.length), g2 = M.g ** 2 + s2, x = probe.k[n], frei = M.tag ? mu : M.m;
       // Bei Tageswerten gibt es kein allgemeines Mittel: Fremde streuen dort um den eigenen Wert mit der doppelten Breite
       const G2 = M.tag ? 2 * g2 : g2;
-      sum += 0.6 * clamp(0.5 * Math.log(G2 / s2) - (x - mu) ** 2 / (2 * s2) + (x - frei) ** 2 / (2 * G2), -4, 2);
+      sum += 0.6 * clamp(0.5 * Math.log(G2 / s2) - (x - mu) ** 2 / (2 * s2) + (x - frei) ** 2 / (2 * G2), M.tag ? W.tagTief : W.stil, 2);
     }
     for (const b in FARBE) {
       const p = probe.f[b]; if (!p) continue;
       const nah = l => { const v = l.map(q => q.f[b]).filter(Boolean).map(q => abstand(p, q)).sort((x, y) => x - y).slice(0, 3); return v.length ? mean(v) : null; };
       const h = nah(heute), a = nah(liste.filter(q => !heute.includes(q)));
-      if (h != null) sum += clamp((0.3 - h) * FARBE[b], -3, 2);
+      if (h != null) sum += clamp((W.farbe - h) * FARBE[b], -3, 2);
       else if (a != null) sum += clamp((0.3 - a) * FARBE[b] * 0.4, 0, 0.6); // andere Kleidung an einem anderen Tag sagt nichts
     }
     return sum;
   }
 
+  const fuerArm = (q, arm) => { const { andere, ...eine } = q; return { ...(andere && andere.arm === arm ? andere : eine), arm }; };
+  /* Wer hat die Würfe direkt davor oder danach in derselben Aufnahme geworfen (höchstens 3 Darts, je unter 20 s Abstand)? */
+  function aufnahme(wuerfe, i) {
+    const nah = (a, b) => a && b && a.session === b.session && a.src === b.src && Math.abs(a.src === 'live' ? a.time - b.time : a.rel - b.rel) < 20000;
+    const reihe = schritt => { const out = []; for (let j = i + schritt; out.length < 3 && nah(wuerfe[j], wuerfe[j - schritt]); j += schritt) { const w = wuerfe[j], p = out.find(x => x.p); if (p && w.p && w.p !== p.p) break; out.push(w); } return out; };
+    const vor = reihe(-1), nach = reihe(1), a = vor.find(x => x.p), b = nach.find(x => x.p);
+    // Schon drei Darts vor diesem Wurf: neue Aufnahme, da kann jeder dran sein
+    const va = a && vor.length < 3 ? a.p : null, vb = b && nach.length < 3 ? b.p : null;
+    return va && vb && va !== vb ? null : va || vb;
+  }
+
   /* personen: Profile. proben: {Kennung: [Proben]}. zuletzt: Kennung, wenn dieselbe Aufnahme gerade noch lief (weniger als 3 Darts).
      Ergebnis: {id oder null, sicher: 0 bis 1, rang: [{id, p}]} */
-  function erkenne(probe, personen, proben, zuletzt) {
+  function erkenne(probe, personen, proben, zuletzt, gaeste = true) {
     const bekannt = personen.filter(p => p.erkennen && (proben[p.id] || []).length);
-    const l = bekannt.map(p => ({ id: p.id, v: punkte(probe, proben[p.id]) + (p.arm === probe.arm ? 0.3 : -6) + (p.id === zuletzt ? 1 : 0) }));
-    const fremd = 0.6 + 0.5 * (personen.length - bekannt.length), top = Math.max(0, ...l.map(x => x.v)), e = l.map(x => Math.exp(x.v - top)), sum = e.reduce((s, x) => s + x, 0) + fremd * Math.exp(-top);
+    const l = bekannt.map(p => ({ id: p.id, v: punkte(fuerArm(probe, p.arm), proben[p.id]) + (p.arm === probe.arm ? 0.3 : W.arm) + (p.id === zuletzt ? W.serie : 0) }));
+    const fremd = (gaeste ? W.fremd : W.fremdZu) + 0.5 * (personen.length - bekannt.length), top = Math.max(0, ...l.map(x => x.v)), e = l.map(x => Math.exp(x.v - top)), sum = e.reduce((s, x) => s + x, 0) + fremd * Math.exp(-top);
     const rang = l.map((x, i) => ({ id: x.id, p: e[i] / sum })).sort((a, b) => b.p - a.p);
     return { id: rang.length && rang[0].p >= SICHER ? rang[0].id : null, sicher: rang.length ? rang[0].p : 0, rang };
   }
-  const SICHER = 0.93, LERNEN = 0.985;
+  const SICHER = 0.9, LERNEN = 0.985;
 
   /* Probe merken. Bestätigte bleiben länger als automatisch zugeordnete. */
   function merke(proben, id, probe, hand) {
@@ -123,6 +150,6 @@
   }
   function vergiss(proben, wurf) { for (const id in proben) proben[id] = proben[id].filter(q => q.w !== wurf); }
 
-  const api = { farben, mittelFarben, masse, zielbilder, erkenne, merke, vergiss, abstand, punkte, MASSE, SICHER, LERNEN };
+  const api = { farben, mittelFarben, masse, zielbilder, erkenne, merke, vergiss, abstand, punkte, aufnahme, fuerArm, MASSE, FARBE, W, SICHER, LERNEN };
   if (typeof module !== 'undefined') module.exports = api; else root.Personen = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -50,4 +50,20 @@ unruhe = 1;
   P.merke(pr, 'b', pr.a[5], true); check('Umordnen verschiebt die Probe', pr.a.length === 23 && pr.b.length === 1);
   check('Ohne Einwilligung keine Zuordnung', P.erkenne(q, [{ ...prof[0], erkennen: false }], pr).id === null);
 }
+// Aufnahme: Nachbarwürfe helfen, aber höchstens drei Darts lang
+{
+  const w = (...p) => p.map((x, i) => ({ p: x === '?' ? null : x, session: 1, src: 'live', time: i * 5000 })), a = (l, i) => P.aufnahme(l, i);
+  check('Zweiter Dart: gleiche Person', a(w('a', '?'), 1) === 'a');
+  check('Offener Dart dazwischen stört nicht', a(w('a', '?', '?'), 2) === 'a');
+  check('Nach drei Darts kann jeder dran sein', a(w('a', 'a', 'a', '?'), 3) === null);
+  check('Späterer Dart klärt den ersten', a(w('?', 'b'), 0) === 'b');
+  check('Verschiedene Nachbarn: kein Hinweis', a(w('a', '?', 'b'), 1) === null);
+  const l = w('a', '?'); l[1].time = 60000; check('Lange Pause: neue Aufnahme', a(l, 1) === null);
+}
+// Links und rechts verwechselt: es zählen die Merkmale des Arms, mit dem die Person wirft
+{
+  const m = { ...mensch(), arm: 'right' }, g = tag(m), n = mensch(), h = tag(n), pr = {}; for (let i = 0; i < 3; i++) { P.merke(pr, 'a', wurf(m, g, 1e12 + i), true); P.merke(pr, 'b', wurf({ ...n, arm: 'right' }, h, 1e12 + i), true); }
+  const echt = wurf(m, g, 1e12 + 9), falsch = { ...echt, arm: 'left', k: { ...echt.k, umkehr: 150, unterarm: 0.1 }, andere: { ...echt } }, prof = ['a', 'b'].map(id => ({ id, arm: 'right', erkennen: true }));
+  check('Verwechselter Arm wird aufgefangen', P.erkenne(falsch, prof, pr).id === 'a'); check('Gelernt wird nur der eigene Arm', P.fuerArm(falsch, 'right').k.umkehr === echt.k.umkehr && !P.fuerArm(falsch, 'right').andere);
+}
 console.log(fails ? `${fails} FEHLER` : 'ALLES OK'); process.exit(fails ? 1 : 0);
