@@ -1,0 +1,516 @@
+{
+  "schema_version": 1,
+  "stand": "2026-12-28",
+  "koordinaten": {
+    "einheit": "m",
+    "ursprung": "Boden, Mitte der Abwurflinie",
+    "x": "zur Scheibe",
+    "y": "zur Wurfarmseite (Rechtshänder: rechts, Linkshänder: links, jeweils mit Blick zur Scheibe)",
+    "z": "nach oben",
+    "scheibe_mitte_m": [
+      2.37,
+      0.0,
+      1.73
+    ],
+    "links_rechts": "Nur y hängt von der Wurfhand ab. Die Liste gilt für beide Hände, für Raumkoordinaten mit fester rechter Seite bei Linkshändern y mit -1 malnehmen."
+  },
+  "annahmen": {
+    "koerpergroesse": "etwa 1,80 m, bei anderer Größe die Höhe der Seitenkamera an die Schulter anpassen",
+    "bildwinkel_horizontal_grad": 70,
+    "aufloesung": [
+      1280,
+      800
+    ]
+  },
+  "positionen": [
+    {
+      "id": "seite_wurfarm",
+      "name": "Seite (Wurfarm)",
+      "rang": 1,
+      "rolle": "koerper",
+      "position_m": [
+        0.15,
+        2.2,
+        1.45
+      ],
+      "blickziel_m": [
+        0.15,
+        0.0,
+        1.5
+      ],
+      "beschreibung": "Auf der Wurfarmseite, 2,2 m neben der Wurflinie, 15 cm vor der Abwurflinie, 1,45 m hoch, rechtwinklig zur Wurfrichtung.",
+      "misst": [
+        "ellbogenwinkel",
+        "ellbogen_hoehe",
+        "ausholen",
+        "nachschwingen",
+        "rhythmus",
+        "armtempo",
+        "oberkoerper_neigung",
+        "kopf_vor_zurueck"
+      ],
+      "misst_nicht": [
+        "ellbogen_seitlich",
+        "wurflinie_seitlich"
+      ],
+      "empfohlene_bildrate": 240,
+      "toleranz": {
+        "abstand_m": [
+          1.5,
+          2.8
+        ],
+        "hoehe_m": [
+          1.3,
+          1.6
+        ],
+        "drehung_grad": 10
+      },
+      "hinweis": "Pflichtkamera. Bei wenig Platz sind 1,5 m möglich.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 2.2,
+        "neigung_grad": 1.3,
+        "winkel_zur_seitenansicht_grad": 1.3,
+        "pixel_pro_cm": 4.2
+      }
+    },
+    {
+      "id": "hinten",
+      "name": "Hinten",
+      "rang": 2,
+      "rolle": "koerper",
+      "position_m": [
+        -1.8,
+        0.4,
+        2.0
+      ],
+      "blickziel_m": [
+        0.15,
+        0.0,
+        1.5
+      ],
+      "beschreibung": "1,8 m hinter der Abwurflinie, 40 cm zur Wurfarmseite versetzt, 2,0 m hoch, Blick leicht nach unten über die Wurfschulter zur Scheibe.",
+      "misst": [
+        "ellbogen_seitlich",
+        "wurflinie_seitlich",
+        "kopf_seitlich",
+        "oberkoerper_seitlich",
+        "stand"
+      ],
+      "misst_nicht": [
+        "ellbogenwinkel",
+        "armtempo"
+      ],
+      "empfohlene_bildrate": 30,
+      "toleranz": {
+        "abstand_m": [
+          1.5,
+          2.5
+        ],
+        "hoehe_m": [
+          1.7,
+          2.2
+        ],
+        "drehung_grad": 10
+      },
+      "hinweis": "Sicher vor Abprallern. Kopf und Schulter können den Ellbogen zeitweise verdecken.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 2.05,
+        "neigung_grad": -14.1,
+        "winkel_zur_seitenansicht_grad": 78.8,
+        "pixel_pro_cm": 4.5
+      }
+    },
+    {
+      "id": "scheibe",
+      "name": "Dartscheibe",
+      "rang": 3,
+      "rolle": "treffer",
+      "position_m": [
+        1.4,
+        -0.9,
+        1.9
+      ],
+      "blickziel_m": [
+        2.37,
+        0.0,
+        1.73
+      ],
+      "beschreibung": "Auf der Gegenseite des Wurfarms, 97 cm vor der Scheibe, 90 cm neben der Wurflinie, 1,9 m hoch, Blick auf die Scheibe.",
+      "misst": [
+        "trefferlage"
+      ],
+      "misst_nicht": [
+        "koerper"
+      ],
+      "empfohlene_bildrate": 30,
+      "toleranz": {
+        "abstand_m": [
+          1.0,
+          1.6
+        ],
+        "hoehe_m": [
+          1.6,
+          2.1
+        ],
+        "drehung_grad": 10
+      },
+      "hinweis": "Verknüpft jeden Wurf mit dem Treffer. Vor Abprallern schützen.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 1.33,
+        "neigung_grad": -7.3,
+        "winkel_zur_seitenansicht_grad": 47.6,
+        "pixel_pro_cm": 6.9
+      }
+    },
+    {
+      "id": "vorne",
+      "name": "Vorne neben der Scheibe",
+      "rang": 4,
+      "rolle": "koerper",
+      "position_m": [
+        2.3,
+        0.8,
+        1.75
+      ],
+      "blickziel_m": [
+        0.15,
+        0.0,
+        1.5
+      ],
+      "beschreibung": "An der Wand auf der Wurfarmseite, 80 cm neben der Scheibenmitte, 1,75 m hoch, Blick zum Spieler.",
+      "misst": [
+        "ellbogen_seitlich",
+        "wurflinie_seitlich",
+        "kopf_seitlich",
+        "oberkoerper_seitlich",
+        "handstellung_grob"
+      ],
+      "misst_nicht": [
+        "ellbogenwinkel",
+        "armtempo"
+      ],
+      "empfohlene_bildrate": 120,
+      "toleranz": {
+        "abstand_m": [
+          2.0,
+          2.6
+        ],
+        "hoehe_m": [
+          1.5,
+          2.0
+        ],
+        "drehung_grad": 10
+      },
+      "hinweis": "Bester Partner der Seitenkamera für 3D. Nur mit durchsichtigem Schutz vor Abprallern.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 2.31,
+        "neigung_grad": -6.2,
+        "winkel_zur_seitenansicht_grad": 69.7,
+        "pixel_pro_cm": 4.0
+      }
+    },
+    {
+      "id": "oben",
+      "name": "Oben (Decke)",
+      "rang": 5,
+      "rolle": "koerper",
+      "position_m": [
+        0.2,
+        0.0,
+        2.5
+      ],
+      "blickziel_m": [
+        0.2,
+        0.0,
+        1.5
+      ],
+      "beschreibung": "An der Decke, 20 cm vor der Abwurflinie, genau über der Wurflinie, Bildbreite längs der Wurfrichtung, mindestens 2,4 m hoch, Blick senkrecht nach unten.",
+      "misst": [
+        "ellbogen_seitlich",
+        "wurflinie_seitlich",
+        "schulterdrehung"
+      ],
+      "misst_nicht": [
+        "ellbogenwinkel",
+        "ellbogen_hoehe"
+      ],
+      "empfohlene_bildrate": 120,
+      "toleranz": {
+        "abstand_m": [
+          0.9,
+          1.6
+        ],
+        "hoehe_m": [
+          2.4,
+          3.1
+        ],
+        "drehung_grad": 5
+      },
+      "hinweis": "Personenerkennung ist aus dieser Sicht unzuverlässiger. Sicher befestigen und gegen Herunterfallen sichern.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 1.0,
+        "neigung_grad": -90.0,
+        "winkel_zur_seitenansicht_grad": 90.0,
+        "pixel_pro_cm": 9.1
+      }
+    },
+    {
+      "id": "schraeg_vorne",
+      "name": "Schräg vorne",
+      "rang": 6,
+      "rolle": "koerper",
+      "position_m": [
+        1.7,
+        1.6,
+        1.5
+      ],
+      "blickziel_m": [
+        0.15,
+        0.0,
+        1.5
+      ],
+      "beschreibung": "Auf der Wurfarmseite, 1,7 m vor der Abwurflinie, 1,6 m neben der Wurflinie, 1,5 m hoch, Blick zum Wurfarm.",
+      "misst": [
+        "handstellung_grob",
+        "stand",
+        "nachschwingen"
+      ],
+      "misst_nicht": [
+        "ellbogenwinkel",
+        "ellbogen_seitlich",
+        "armtempo"
+      ],
+      "empfohlene_bildrate": 120,
+      "toleranz": {
+        "abstand_m": [
+          1.8,
+          2.6
+        ],
+        "hoehe_m": [
+          1.3,
+          1.8
+        ],
+        "drehung_grad": 10
+      },
+      "hinweis": "Allein wenig aussagekräftig, weil der schräge Blick die Winkel verfälscht. Als dritte Kamera für 3D gedacht.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 2.23,
+        "neigung_grad": 0.0,
+        "winkel_zur_seitenansicht_grad": 44.1,
+        "pixel_pro_cm": 4.1
+      }
+    },
+    {
+      "id": "gegenseite",
+      "name": "Gegenseite",
+      "rang": 7,
+      "rolle": "koerper",
+      "position_m": [
+        0.15,
+        -2.2,
+        1.45
+      ],
+      "blickziel_m": [
+        0.15,
+        0.0,
+        1.5
+      ],
+      "beschreibung": "Wie die Seitenkamera, aber auf der anderen Seite des Spielers.",
+      "misst": [
+        "kopf_vor_zurueck",
+        "oberkoerper_neigung",
+        "stand"
+      ],
+      "misst_nicht": [
+        "ellbogenwinkel",
+        "ellbogen_seitlich",
+        "armtempo"
+      ],
+      "empfohlene_bildrate": 30,
+      "toleranz": {
+        "abstand_m": [
+          1.5,
+          2.8
+        ],
+        "hoehe_m": [
+          1.3,
+          1.6
+        ],
+        "drehung_grad": 10
+      },
+      "hinweis": "Der Körper kann den Wurfarm verdecken. Nur nutzen, wenn auf der Wurfarmseite kein Platz ist.",
+      "berechnet": {
+        "entfernung_zum_ziel_m": 2.2,
+        "neigung_grad": 1.3,
+        "winkel_zur_seitenansicht_grad": 1.3,
+        "pixel_pro_cm": 4.2
+      }
+    }
+  ],
+  "eigene_position": {
+    "id": "eigene",
+    "felder": [
+      "seite",
+      "abstand_zur_wurflinie_m",
+      "abstand_zur_abwurflinie_m",
+      "hoehe_m",
+      "blickrichtung"
+    ],
+    "regel": "Messgrößen der nächstgelegenen festen Position übernehmen, wenn die Blickrichtung höchstens 15 Grad abweicht, sonst nur Video zeigen und keine Diagnose ausgeben."
+  },
+  "ausbau": [
+    {
+      "anzahl": 1,
+      "kameras": [
+        "seite_wurfarm"
+      ]
+    },
+    {
+      "anzahl": 2,
+      "kameras": [
+        "seite_wurfarm",
+        "hinten"
+      ]
+    },
+    {
+      "anzahl": 3,
+      "kameras": [
+        "seite_wurfarm",
+        "hinten",
+        "scheibe"
+      ]
+    },
+    {
+      "anzahl": 4,
+      "kameras": [
+        "seite_wurfarm",
+        "hinten",
+        "scheibe",
+        "vorne"
+      ]
+    },
+    {
+      "anzahl": 5,
+      "kameras": [
+        "seite_wurfarm",
+        "hinten",
+        "scheibe",
+        "vorne",
+        "oben"
+      ]
+    }
+  ],
+  "blickwinkel_paare": [
+    {
+      "kameras": [
+        "seite_wurfarm",
+        "hinten"
+      ],
+      "winkel_grad": 79
+    },
+    {
+      "kameras": [
+        "seite_wurfarm",
+        "vorne"
+      ],
+      "winkel_grad": 70
+    },
+    {
+      "kameras": [
+        "seite_wurfarm",
+        "oben"
+      ],
+      "winkel_grad": 89
+    },
+    {
+      "kameras": [
+        "seite_wurfarm",
+        "schraeg_vorne"
+      ],
+      "winkel_grad": 44
+    },
+    {
+      "kameras": [
+        "seite_wurfarm",
+        "gegenseite"
+      ],
+      "winkel_grad": 3
+    },
+    {
+      "kameras": [
+        "hinten",
+        "vorne"
+      ],
+      "winkel_grad": 38
+    },
+    {
+      "kameras": [
+        "hinten",
+        "oben"
+      ],
+      "winkel_grad": 76
+    },
+    {
+      "kameras": [
+        "hinten",
+        "schraeg_vorne"
+      ],
+      "winkel_grad": 59
+    },
+    {
+      "kameras": [
+        "hinten",
+        "gegenseite"
+      ],
+      "winkel_grad": 78
+    },
+    {
+      "kameras": [
+        "vorne",
+        "oben"
+      ],
+      "winkel_grad": 84
+    },
+    {
+      "kameras": [
+        "vorne",
+        "schraeg_vorne"
+      ],
+      "winkel_grad": 26
+    },
+    {
+      "kameras": [
+        "vorne",
+        "gegenseite"
+      ],
+      "winkel_grad": 70
+    },
+    {
+      "kameras": [
+        "oben",
+        "schraeg_vorne"
+      ],
+      "winkel_grad": 90
+    },
+    {
+      "kameras": [
+        "oben",
+        "gegenseite"
+      ],
+      "winkel_grad": 89
+    },
+    {
+      "kameras": [
+        "schraeg_vorne",
+        "gegenseite"
+      ],
+      "winkel_grad": 44
+    }
+  ],
+  "regeln": [
+    "Eine Position darf mehrfach belegt sein, jede Kamera braucht eine eigene Kennung.",
+    "Ohne seite_wurfarm keine Aussagen zu Ellbogenwinkel, Ausholen oder Armtempo.",
+    "Messgröße nur anzeigen, wenn eine belegte Position sie unter misst führt und die Bildrate reicht.",
+    "Die gewählte Position ist eine ungefähre Angabe. Für 3D ist zusätzlich eine Kalibrierung nötig."
+  ]
+}

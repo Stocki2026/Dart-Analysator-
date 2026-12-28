@@ -1,0 +1,43 @@
+{
+  "name": "dartwurf-analysator",
+  "version": "1.1.0",
+  "description": "Analysiert den Dartwurf per Kamera",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/synth.js && node test/entwicklung.js && node test/treffer.js && node test/personen.js",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "author": "Dartwurf-Analysator Projekt",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "private": true,
+  "build": {
+    "appId": "de.dartwurf.analysator",
+    "productName": "Dartwurf-Analysator",
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": "portable",
+      "signAndEditExecutable": true
+    },
+    "portable": {
+      "artifactName": "Dartwurf-Analysator.exe"
+    },
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    }
+  }
+}

@@ -1,0 +1,62 @@
+# Dartwurf-Analysator
+
+**[Programm im Browser öffnen](https://stocki2026.github.io/Dart-Analysator-/)**
+
+Das Programm beobachtet deinen Dartwurf mit einer Kamera, zeigt dir deine Armbewegung und sagt dir, woran Fehler liegen können. Du brauchst nur Microsoft Edge oder Google Chrome. Es gibt keine Installation und keine Anmeldung.
+
+Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen Scolia-Automaten verbindest, gehen dessen Seriennummer und dein Zugangsschlüssel an Scolia. Beim ersten Start lädt die Seite etwa 55 MB für die Körpererkennung.
+
+![Startseite](bilder/start.png)
+
+## So geht es
+1. Seite öffnen und ein Profil mit Name, Wurfarm und Körpergröße anlegen. Die Sprachausgabe stellst du unter **Einstellungen** ein.
+2. Den Laptop seitlich neben den Wurfarm stellen, etwa 2 m entfernt und auf Schulterhöhe. Kopf, Hüfte und der ganze gestreckte Arm müssen im Bild sein. Für gutes Licht sorgen.
+3. **Kameras starten**, den Kamerazugriff erlauben und werfen. Würfe werden von selbst erkannt.
+4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
+
+| Ab wann | Was du siehst |
+|---|---|
+| 1 Wurf | Auffälligkeiten nach groben Richtwerten, eine Übung und die Wiederholung in Zeitlupe |
+| 9 Würfe und 20 Treffer | Vergleich mit deinen eigenen besten Würfen |
+| 30 Treffer | Prüfung, welche Abweichung mit deinen Fehlwürfen zusammenhängt |
+
+![Serie und Ursachen mit Beispielwerten](bilder/serie.png)
+
+## Mehrere Personen
+Unter **Personen** legst du für alle, die mitwerfen, ein Profil an. Jede Person hat eigene Würfe, Ziele und Auswertungen. Beim Einlernen wirft sie drei Darts. Danach ordnet das Programm neue Würfe selbst zu, und wenn es unsicher ist, fragt es nach. Eine falsche Zuordnung lässt sich beim Wurf ändern.
+
+Dafür speichert es Körpermaße, Wurfstil und die Farben von Haaren und Kleidung, aber keine Fotos. Das geschieht nur mit Einverständnis der Person. Die Daten bleiben auf dem Gerät, stehen in keinem Export und werden gelöscht, wenn du den Haken im Profil entfernst.
+
+## Treffer automatisch eintragen
+Unter **Treffer** wählst du, woher die Treffer kommen. Korrigieren von Hand geht immer.
+
+- **Scolia-Automat:** Du brauchst einen eigenen Zugangsschlüssel von Scolia. Er wird nur in deinem Browser gespeichert. Das Programm empfängt nur Treffer und ändert nichts am Automaten.
+- **Kamera an der Scheibe:** Eine zusätzliche Webcam schräg vor der Scheibe erkennt, wo der Dart steckt.
+- **Von Hand:** Du klickst den Treffer an.
+
+![Trefferquellen](bilder/treffer.png)
+
+## Fortschritt und Training
+**Fortschritt** zeigt über Tage und Wochen, ob du genauer und gleichmäßiger wirst. **Training** macht aus deinen häufigsten Abweichungen einen Übungsplan. Mit **Vergleich** legst du einen Wurf über deinen besten.
+
+![Fortschritt mit Beispielwerten](bilder/fortschritt.png)
+
+## Mehr Kameras und Handy-Zeitlupe
+Unter **Kameras** kannst du beliebig viele hinzufügen und für jede die Position wählen. Die Seitenkamera ist Pflicht. Eine zweite hinter dir zeigt, ob der Ellbogen zur Seite ausweicht.
+
+![Kameras und Positionen](bilder/kameras.png)
+
+Tempo und Wurfrichtung misst das Programm erst ab 100 Bildern pro Sekunde. Dafür ein Zeitlupenvideo vom Handy, von der Seite gefilmt, mit **Video öffnen** auswerten.
+
+## Stand und Grenzen
+- Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras. **Unter Windows ist es noch nicht getestet.**
+- Die automatischen Treffer sind noch nicht mit einem echten Scolia-Automaten und nicht mit einer echten Webcam an der Scheibe geprüft.
+- Die Personenerkennung ist mit zwei Personen aus Testvideos geprüft, aber noch nicht mit mehreren Personen vor derselben Kamera. Sie kann sich irren, vor allem bei ähnlicher Statur und Kleidung.
+- Winkel sind Schätzungen aus dem Bild. Die Grenzwerte sind Startwerte.
+- Den genauen Moment des Loslassens und den Griffdruck misst das Programm nicht.
+- Die Tipps stammen aus Studien und von Trainern. Die Quellen stehen im Programm unter **Hilfe**.
+
+## Für Entwickler
+`npm install`, `npm start` (Fenster mit Electron), `npm test`, `npm run dist` (Windows-EXE). Der Programmcode liegt in `src`.
+
+Die Körpererkennung ist [MediaPipe](https://github.com/google-ai-edge/mediapipe) von Google, Apache-Lizenz 2.0 (`src/vendor`).

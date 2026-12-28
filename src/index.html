@@ -1,0 +1,148 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Dartwurf-Analysator</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; media-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data: wss://game.scoliadarts.com">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="style.css"></head><body>
+<header>
+  <img src="icon.png" alt="" width="30" height="30"><h1>Dartwurf-Analysator</h1>
+  <nav>
+    <button data-view="werfen" class="on">Werfen</button>
+    <button data-view="serie">Serie und Ursachen</button>
+    <button data-view="fortschritt">Fortschritt</button>
+    <button data-view="training">Training</button>
+    <button data-view="kameras">Kameras</button>
+    <button data-view="treffer">Treffer</button>
+    <button data-view="hilfe">Hilfe</button>
+  </nav>
+  <div class="wer"><select id="wer" aria-label="Aktive Person"></select><label class="chk" title="An: Das Programm erkennt, wer wirft. Aus: Alle Würfe zählen für die gewählte Person"><input type="checkbox" id="werAuto">automatisch</label><button id="persBtn">Personen</button></div>
+  <button id="setBtn">Einstellungen</button>
+</header>
+
+<main id="v-werfen" class="view">
+  <section class="left">
+    <div class="bar">
+      <div class="seg" id="mode"><button data-m="live" class="on">Live</button><button data-m="replay" disabled>Wiederholung</button><button data-m="vergleich" disabled>Vergleich</button></div>
+      <button id="camBtn" class="primary">Kameras starten</button>
+      <button id="fileBtn">Video öffnen</button><input id="file" type="file" accept="video/*,.mov,.mp4,.mkv,.webm" hidden>
+    </div>
+    <div class="stage">
+      <canvas id="cv" width="1280" height="720"></canvas>
+      <video id="vSide" muted playsinline hidden></video><div id="thumbs"></div>
+      <div id="empty"><p class="big">Stell die Kamera seitlich neben deinen Wurfarm.</p><p>Kopf, Hüfte und der ganze Arm müssen im Bild sein, etwa 2 m Abstand. Danach wirfst du einfach. Jeder Wurf wird von selbst erkannt.</p></div>
+      <div id="status"></div>
+      <div id="prog" hidden><div class="pt"></div><div class="pb"><i></i></div><button id="cancel">Abbrechen</button></div>
+    </div>
+    <div id="werFrage" class="note" role="status" hidden></div>
+    <p id="lernHinweis" class="note" hidden></p>
+    <ul id="checks" class="checks"></ul>
+    <div id="replayBar" hidden>
+      <div class="phases views" id="views"></div><div class="phases" id="phases"></div>
+      <div class="scrub"><button id="play" aria-label="Abspielen">Abspielen</button><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Zeitpunkt"></div>
+      <p class="legend"><i class="l1"></i>Arm jetzt <i class="l2"></i>Arm beim Zielen <i class="l3"></i>Weg des Ellbogens <i class="l4"></i>Weg der Hand</p>
+    </div>
+    <div id="cmpBar" hidden>
+      <div class="bar"><label>Vorbild <select id="cmpRef"></select></label><div class="phases" id="cmpPhases"></div></div>
+      <div class="scrub"><button id="cmpPlay">Abspielen</button><input type="range" id="cmpScrub" min="0" max="1000" value="0" aria-label="Zeitpunkt"></div>
+      <div class="bar cmpopt">
+        <label>Tempo <select id="cmpTempo"><option value="0.05">20-fach langsamer</option><option value="0.1" selected>10-fach langsamer</option><option value="0.25">4-fach langsamer</option></select></label>
+        <label>Gleichlauf <select id="cmpArt"><option value="phasen">Gleiche Phase</option><option value="tempo">Echtes Tempo</option></select></label>
+        <label>Bild des Vorbilds <input type="range" id="cmpDeck" min="0" max="100" value="35"></label>
+      </div>
+      <p class="legend"><i class="l1"></i>Dieser Wurf <i class="l5"></i>Vorbild, auf deine Größe und Schulter ausgerichtet</p>
+    </div>
+    <div class="throws" id="throws"></div>
+  </section>
+  <aside class="right">
+    <div id="result"></div><div id="cmpInfo" hidden></div>
+    <div id="hitbox" hidden>
+      <h2>Wohin ging der Dart?</h2>
+      <p id="hitText"></p>
+      <img id="shot" alt="Foto der Scheibe nach diesem Wurf" hidden>
+      <svg id="board" viewBox="-226 -226 452 452" role="img" aria-label="Dartscheibe zum Anklicken"></svg>
+      <div class="row"><button id="aimBtn">Zielpunkt ändern</button><button id="skipHit">Überspringen</button><button id="fixHit" hidden>Treffer korrigieren</button></div>
+    </div>
+  </aside>
+</main>
+
+<main id="v-serie" class="view" hidden><div class="col" id="serie"></div></main>
+
+<main id="v-fortschritt" class="view" hidden><div class="col" id="fortschritt"></div></main>
+<main id="v-training" class="view" hidden><div class="col" id="training"></div></main>
+
+<main id="v-kameras" class="view" hidden><div class="col wide">
+  <h2>Deine Kameras</h2>
+  <p>Füg beliebig viele Kameras hinzu und wähl für jede, wo sie hängt. Danach richtet sich, was sie misst.</p>
+  <p class="note" id="camWarn" hidden>Eine Kamera muss an der Position „Seite (Wurfarm)“ hängen. Ohne sie erkennt das Programm keine Würfe.</p>
+  <ul id="camList"></ul>
+  <button id="camAllow" hidden>Kameras freigeben, um sie auszuwählen</button>
+  <button id="addCam" class="primary">Kamera hinzufügen</button>
+  <h2>Feste Positionen</h2>
+  <p>Klick auf eine Nummer, dann siehst du die Maße. Die Nummern sind auch die empfohlene Reihenfolge beim Ausbauen.</p>
+  <div class="planrow"><svg id="plan" viewBox="0 0 540 520" aria-label="Kamerapositionen von oben gesehen"></svg><div id="posInfo"></div></div>
+</div></main>
+
+<main id="v-treffer" class="view" hidden><div class="col" id="treffer"></div></main>
+
+<main id="v-hilfe" class="view" hidden><div class="col help">
+  <h2>So klappt die Aufnahme</h2>
+  <ol>
+    <li><b>Eine Kamera gehört immer auf die Seite deines Wurfarms</b>, genau quer zur Wurfrichtung und auf Schulterhöhe. Steht sie schräg, stimmen die Winkel nicht.</li>
+    <li>Kopf, Hüfte und der ganze gestreckte Arm müssen im Bild bleiben. Stell die Kamera fest hin.</li>
+    <li>Mach viel Licht an und richte es auf den Arm, nicht in die Kamera. Bei wenig Licht wird das Bild unscharf und die Bildrate sinkt.</li>
+    <li>Enge Ärmel oder ein freier Ellbogen helfen der Erkennung.</li>
+    <li>Eine zweite Kamera hinter dir zeigt, ob der Ellbogen zur Seite ausweicht. Alle Positionen mit Maßen stehen unter „Kameras“.</li>
+  </ol>
+  <h2>Handy-Zeitlupe für die genaue Analyse</h2>
+  <p>Der Wurf selbst dauert weniger als 150 Millisekunden. Eine Laptop-Kamera mit 30 Bildern pro Sekunde sieht davon nur 4 bis 5 Bilder. Nimm deshalb ab und zu ein Zeitlupenvideo mit 240 Bildern pro Sekunde auf, übertrag es auf den Laptop und wähl „Video öffnen“.</p>
+  <h2>Deine Daten</h2>
+  <p>Kamerabilder, Videos und Messwerte bleiben auf diesem Gerät. Das Programm schickt sie nie ins Internet. Nur wenn du unter „Treffer“ einen Scolia-Automaten verbindest, baut es eine Verbindung zu Scolia auf. Dorthin gehen nur deine Seriennummer und dein Zugangsschlüssel, zurück kommen deine Treffer. Dauerhaft gespeichert werden Messwerte, Treffer, dein Trainingsplan und die Bilder deines besten und deines gemerkten Wurfs für den Vergleich.</p>
+  <h2>Mehrere Personen</h2>
+  <p>Leg unter „Personen“ für jede Person ein Profil an und lass sie zum Einlernen drei Darts werfen. Danach erkennt das Programm an Körpermaßen, Wurfstil, Kleidung und Haaren, wer wirft. An einem neuen Tag mit anderer Kleidung fragt es eher einmal nach. Sehr ähnliche Personen im gleichen Trikot kann es verwechseln. Einen falsch zugeordneten Wurf änderst du neben dem Ergebnis unter „Geworfen von“.</p>
+  <h2>Was das Programm nicht messen kann</h2>
+  <ul id="nicht"></ul>
+  <h2>Quellen</h2><ul id="quellen" class="src"></ul>
+</div></main>
+
+<dialog id="setDlg"><form method="dialog">
+  <h2>Einstellungen</h2>
+  <div class="form">
+    <label for="vMode">Sprachausgabe</label><select id="vMode"></select>
+    <label for="vName">Stimme</label><select id="vName"></select>
+    <label for="vRate">Sprechtempo</label><select id="vRate"><option value="0.85">Langsam</option><option value="1">Normal</option><option value="1.2">Schnell</option></select>
+  </div>
+  <p class="note" id="vNone" hidden>Auf diesem Rechner ist keine deutsche Stimme installiert. In Windows findest du sie unter Einstellungen, Zeit und Sprache, Spracherkennung, Stimmen hinzufügen.</p>
+  <p class="small">Wurfarm und Körpergröße stehen jetzt unter „Personen“. Tipps nach jedem Wurf lenken leicht ab, deshalb ist die Serie voreingestellt.</p>
+  <div class="row"><button type="button" id="vTest">Stimme anhören</button><button class="primary" value="ok">Fertig</button></div>
+</form></dialog>
+
+<dialog id="persDlg"><form method="dialog">
+  <h2>Personen</h2><ul id="persList"></ul>
+  <p class="small">Jede Person hat eigene Würfe, ein eigenes Vorbild und eine eigene Auswertung. Mit dem Haken bei „automatisch“ ordnet das Programm jeden Wurf selbst zu und fragt nach, wenn es unsicher ist.</p>
+  <div class="row"><button type="button" id="persNeu">Person hinzufügen</button><button class="primary" value="ok">Fertig</button></div>
+</form></dialog>
+
+<dialog id="editDlg"><form method="dialog">
+  <h2 id="editTitel"></h2>
+  <div class="form">
+    <label for="pName">Name</label><input id="pName" type="text" maxlength="30" required pattern=".*\S.*" autocomplete="off">
+    <label for="arm">Wurfarm</label><select id="arm"><option value="right">Rechts</option><option value="left">Links</option></select>
+    <label for="height">Körpergröße in cm</label><input id="height" type="number" min="100" max="230" step="1" required>
+  </div>
+  <label class="chk"><input type="checkbox" id="pOk"><span>Diese Person ist einverstanden, dass das Programm sie automatisch erkennt.</span></label>
+  <p class="small">Dafür speichert es Körpermaße, Wurfstil und die Farben von Haaren und Kleidung, aber keine Fotos. Die Daten bleiben auf diesem Gerät. Ohne Haken wählst du die Person von Hand. Nimmst du den Haken weg, werden die Daten gelöscht. Bei Kindern entscheiden die Eltern.</p>
+  <div class="row"><button value="no" formnovalidate>Abbrechen</button><button value="ok" class="primary">Speichern</button></div>
+</form></dialog>
+
+<dialog id="delDlg"><form method="dialog"><h2>Person löschen</h2><p id="delText"></p>
+  <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Endgültig löschen</button></div>
+</form></dialog>
+
+<dialog id="vidDlg"><form method="dialog">
+  <h2>Video auswerten</h2><p id="vidInfo"></p>
+  <fieldset><legend>Wie läuft das Video beim Abspielen?</legend>
+    <label><input type="radio" name="slow" value="1" checked> In normaler Geschwindigkeit</label>
+    <label><input type="radio" name="slow" value="4"> 4-fach verlangsamt</label>
+    <label><input type="radio" name="slow" value="8"> 8-fach verlangsamt</label></fieldset>
+  <p id="vidFps"></p>
+  <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Auswerten</button></div>
+</form></dialog>
+<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="personen.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="app.js"></script><script src="entwicklung.js"></script><script src="vergleich-ansicht.js"></script><script src="trefferui.js"></script>
+</body></html>

@@ -1,0 +1,973 @@
+{
+ "version": "1.0",
+ "stand": "2026-12-28",
+ "sprache": "de",
+ "konventionen": {
+  "wurfarm": "Vorzeichen gelten für Rechtshänder aus Sicht des Spielers. Für Linkshänder treffer_x vor der Auswertung mit -1 malnehmen.",
+  "laengen": "In Prozent der eigenen Unterarmlänge (Ellbogen bis Handgelenk), damit keine Kalibrierung nötig ist.",
+  "phasen": [
+   "zielen",
+   "ausholen",
+   "umkehr",
+   "vorschwung",
+   "abwurf",
+   "nachschwung"
+  ],
+  "abwurf": "Unter 120 Bildern/s nur als Bereich angeben. Ersatz ist der Zeitpunkt der größten Handgeschwindigkeit."
+ },
+ "belegstufen": {
+  "hinweis": "Gemessen, aber an wenigen Personen",
+  "physik": "Aus der Flugbahn berechnet",
+  "trainer": "Trainermeinung, nicht durch Messung belegt"
+ },
+ "einstellungen": {
+  "z_auffaellig": 1.0,
+  "z_deutlich": 2.0,
+  "referenz_beste": 30,
+  "referenz_aus_letzten": 200,
+  "referenz_minimum": 10,
+  "min_serie": 9,
+  "ursache_min_wuerfe": 30,
+  "ursache_min_korrelation": 0.45,
+  "max_tipps": 1,
+  "herkunft": "z-Stufen und 30 aus 200 stammen aus Q5. Alle übrigen Zahlen sowie die festen Werte in den Regeln sind eigene Startwerte und müssen an echten Aufnahmen geprüft werden."
+ },
+ "messgroessen": [
+  {
+   "id": "ellbogen_hub_ausholen",
+   "name": "Ellbogenhöhe beim Ausholen",
+   "einheit": "% Unterarm",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Ellbogenhöhe an der Umkehr minus Ellbogenhöhe beim Zielen",
+   "positiv_bedeutet": "Ellbogen steigt",
+   "hinweis": ""
+  },
+  {
+   "id": "ellbogen_hub_vorschwung",
+   "name": "Ellbogenhöhe im Vorschwung",
+   "einheit": "% Unterarm",
+   "ansicht": "seite",
+   "min_fps": 60,
+   "definition": "Ellbogenhöhe beim Abwurf minus Ellbogenhöhe an der Umkehr",
+   "positiv_bedeutet": "Ellbogen steigt",
+   "hinweis": "Leichtes Steigen ist normal und kein Fehler (Q5)."
+  },
+  {
+   "id": "ellbogen_seitlich",
+   "name": "Seitliches Ausweichen des Ellbogens",
+   "einheit": "% Unterarm",
+   "ansicht": "front",
+   "min_fps": 60,
+   "definition": "Größte seitliche Abweichung des Ellbogens von seiner Zielposition, vom Zielen bis zum Abwurf, mit Vorzeichen",
+   "positiv_bedeutet": "Ellbogen wandert vom Körper weg nach außen",
+   "hinweis": ""
+  },
+  {
+   "id": "oberarm_winkel_zielen",
+   "name": "Oberarmhöhe beim Zielen",
+   "einheit": "Grad",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Winkel Schulter-Ellbogen gegen die Waagerechte im Mittel der Zielphase",
+   "positiv_bedeutet": "Ellbogen liegt höher als die Schulter",
+   "hinweis": "Kein Idealwert, nur mit dir selbst vergleichen."
+  },
+  {
+   "id": "ellbogen_winkel_umkehr",
+   "name": "Ausholtiefe",
+   "einheit": "Grad",
+   "ansicht": "seite",
+   "min_fps": 60,
+   "definition": "Kleinster Innenwinkel Schulter-Ellbogen-Handgelenk (180 = gestreckt)",
+   "positiv_bedeutet": "weniger weit ausgeholt",
+   "hinweis": "Kein Idealwert. Ein Halbprofi lag bei rund 41 Grad (Q6, umgerechnet aus 138,6 Grad Beugung)."
+  },
+  {
+   "id": "ellbogen_winkel_ende",
+   "name": "Armstreckung am Ende",
+   "einheit": "Grad",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Größter Innenwinkel Schulter-Ellbogen-Handgelenk nach dem Abwurf (180 = gestreckt)",
+   "positiv_bedeutet": "Arm weiter gestreckt",
+   "hinweis": "Ein Halbprofi lag bei rund 159 Grad (Q6, umgerechnet)."
+  },
+  {
+   "id": "nachschwung_haltezeit",
+   "name": "Haltezeit nach dem Abwurf",
+   "einheit": "ms",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Zeit ab größter Streckung, bis das Handgelenk mehr als 15 % Unterarmlänge sinkt",
+   "positiv_bedeutet": "länger gehalten",
+   "hinweis": ""
+  },
+  {
+   "id": "nachschwung_seitlich",
+   "name": "Seitliche Endlage der Hand",
+   "einheit": "% Unterarm",
+   "ansicht": "front",
+   "min_fps": 30,
+   "definition": "Handgelenk bei größter Streckung, seitlicher Abstand zur Linie Auge-Ziel oder ersatzweise zur Zielposition",
+   "positiv_bedeutet": "Hand endet vom Körper weg nach außen",
+   "hinweis": ""
+  },
+  {
+   "id": "rumpf_vorschub",
+   "name": "Körper schiebt nach vorn",
+   "einheit": "% Unterarm",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Waagerechte Verschiebung der Hüftmitte Richtung Scheibe vom Zielen bis zum Abwurf",
+   "positiv_bedeutet": "nach vorn",
+   "hinweis": "Hüfte statt Schulter, weil die Schulter beim Wurf mitgeht."
+  },
+  {
+   "id": "schulter_bewegung",
+   "name": "Bewegung der Wurfschulter",
+   "einheit": "% Unterarm",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Weglänge der geglätteten Schulterposition vom Zielen bis zum Abwurf",
+   "positiv_bedeutet": "mehr Bewegung",
+   "hinweis": ""
+  },
+  {
+   "id": "rumpf_drehung",
+   "name": "Oberkörper dreht mit",
+   "einheit": "Grad",
+   "ansicht": "front",
+   "min_fps": 30,
+   "definition": "Änderung der geschätzten Schulterdrehung vom Zielen bis zum Abwurf",
+   "positiv_bedeutet": "Wurfschulter dreht nach vorn",
+   "hinweis": "Aus einer einzelnen Kamera nur grob schätzbar."
+  },
+  {
+   "id": "kopf_bewegung",
+   "name": "Kopfbewegung",
+   "einheit": "% Unterarm",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Weglänge der geglätteten Kopfposition (Ohr) in den letzten 100 ms vor dem Abwurf, bei unter 60 Bildern/s vom Zielen bis zum Abwurf",
+   "positiv_bedeutet": "mehr Bewegung",
+   "hinweis": ""
+  },
+  {
+   "id": "zielzeit",
+   "name": "Zielzeit",
+   "einheit": "ms",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Dauer der ruhigen Phase vor dem Ausholen",
+   "positiv_bedeutet": "länger",
+   "hinweis": ""
+  },
+  {
+   "id": "ausholzeit",
+   "name": "Ausholzeit",
+   "einheit": "ms",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Beginn des Ausholens bis Umkehr",
+   "positiv_bedeutet": "langsamer",
+   "hinweis": ""
+  },
+  {
+   "id": "vorschwungzeit",
+   "name": "Vorschwungzeit",
+   "einheit": "ms",
+   "ansicht": "seite",
+   "min_fps": 120,
+   "definition": "Umkehr bis Abwurf (oder ersatzweise bis zur Spitzengeschwindigkeit der Hand)",
+   "positiv_bedeutet": "langsamer",
+   "hinweis": "Ein Halbprofi: 192 +/- 5 ms für die ganze Streckung (Q6)."
+  },
+  {
+   "id": "hand_tempo",
+   "name": "Handtempo",
+   "einheit": "Unterarmlängen/s",
+   "ansicht": "seite",
+   "min_fps": 120,
+   "definition": "Größte geglättete Geschwindigkeit des Handgelenks im Vorschwung",
+   "positiv_bedeutet": "schneller",
+   "hinweis": "Mit gemessener Unterarmlänge in m/s umrechnen. Das Handgelenk ist langsamer als Finger und Dart."
+  },
+  {
+   "id": "hand_richtung",
+   "name": "Wurfrichtung der Hand",
+   "einheit": "Grad",
+   "ansicht": "seite",
+   "min_fps": 120,
+   "definition": "Winkel des Geschwindigkeitsvektors der Hand gegen die Waagerechte bei Spitzengeschwindigkeit",
+   "positiv_bedeutet": "steiler nach oben",
+   "hinweis": ""
+  },
+  {
+   "id": "beschleunigung_einbrueche",
+   "name": "Stocken im Vorschwung",
+   "einheit": "Anzahl",
+   "ansicht": "seite",
+   "min_fps": 120,
+   "definition": "Zahl der Einbrüche um mehr als 10 % der Spitzengeschwindigkeit zwischen Umkehr und Spitze",
+   "positiv_bedeutet": "mehr Stocken",
+   "hinweis": ""
+  },
+  {
+   "id": "handgelenk_winkel_ende",
+   "name": "Handgelenk am Ende",
+   "einheit": "Grad",
+   "ansicht": "seite",
+   "min_fps": 120,
+   "definition": "Winkel Unterarm-Handrücken bei größter Armstreckung (0 = gerade)",
+   "positiv_bedeutet": "Hand klappt weiter nach vorn ab",
+   "hinweis": ""
+  },
+  {
+   "id": "fuss_versatz",
+   "name": "Standposition",
+   "einheit": "% Unterarm",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Waagerechter Abstand des vorderen Fußes zu seiner mittleren Position in der Referenz",
+   "positiv_bedeutet": "näher an der Scheibe",
+   "hinweis": ""
+  },
+  {
+   "id": "wurfabstand",
+   "name": "Zeit zwischen zwei Würfen",
+   "einheit": "ms",
+   "ansicht": "seite",
+   "min_fps": 30,
+   "definition": "Zeit von Abwurf zu Abwurf innerhalb einer Aufnahme",
+   "positiv_bedeutet": "längere Pause",
+   "hinweis": ""
+  },
+  {
+   "id": "treffer_x",
+   "name": "Treffer seitlich",
+   "einheit": "mm",
+   "ansicht": "scheibe",
+   "min_fps": 0,
+   "definition": "Abstand zum anvisierten Punkt",
+   "positiv_bedeutet": "rechts daneben",
+   "hinweis": ""
+  },
+  {
+   "id": "treffer_y",
+   "name": "Treffer Höhe",
+   "einheit": "mm",
+   "ansicht": "scheibe",
+   "min_fps": 0,
+   "definition": "Abstand zum anvisierten Punkt",
+   "positiv_bedeutet": "zu hoch",
+   "hinweis": ""
+  }
+ ],
+ "regeln": [
+  {
+   "id": "koerper_schiebt",
+   "titel": "Dein Körper schiebt beim Wurf nach vorn",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "rumpf_vorschub",
+     "art": "wert",
+     "op": ">",
+     "wert": 10
+    }
+   ],
+   "ursache": "Dein Gewicht wandert während des Wurfs zur Scheibe. Damit verschiebt sich die Basis, auf der dein Arm arbeitet.",
+   "tipp": "Verlagere dein Gewicht schon vor dem Zielen auf das vordere Bein und lass es dort.",
+   "uebung": "10 Würfe, bei denen du nach dem Abwurf zwei Sekunden stehen bleibst, ohne nachzutreten.",
+   "beleg": "hinweis",
+   "quellen": [
+    "Q4",
+    "Q5",
+    "T1",
+    "T3",
+    "T6"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 1,
+   "einschraenkung": "Gruppenunterschied belegt (5 gegen 30 mm), aber nur 9 Personen. Dass Stillstehen den Wurf verbessert, wurde dort nicht getestet."
+  },
+  {
+   "id": "schulter_unruhig",
+   "titel": "Deine Wurfschulter ist unruhig",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "schulter_bewegung",
+     "art": "z",
+     "op": ">",
+     "wert": 2
+    }
+   ],
+   "ursache": "Die Schulter wandert mehr als bei deinen guten Würfen. Jeder Zentimeter dort verschiebt auch Ellbogen und Hand.",
+   "tipp": "Lass die Schulter tief und locker und wirf nur aus dem Unterarm.",
+   "uebung": "Vor jedem Wurf einmal ausatmen und die Schulter bewusst sinken lassen, dann 15 Würfe.",
+   "beleg": "hinweis",
+   "quellen": [
+    "Q4",
+    "Q5"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 1,
+   "einschraenkung": "Bei Wettkampfspielern bewegte sich die Schulter deutlich weniger als bei Freizeitspielern, aber nur 9 Personen."
+  },
+  {
+   "id": "ellbogen_sinkt_ausholen",
+   "titel": "Dein Ellbogen sinkt beim Ausholen",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "ellbogen_hub_ausholen",
+     "art": "z",
+     "op": "<",
+     "wert": -2
+    }
+   ],
+   "ursache": "Der Ellbogen sackt ab, während du den Dart zurückholst. Der Vorschwung startet dadurch tiefer als sonst.",
+   "tipp": "Halte den Ellbogen beim Zurückholen auf seiner Höhe, als läge er auf einem Regal.",
+   "uebung": "20 langsame Würfe, bei denen die freie Hand den Ellbogen von unten leicht berührt.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T2",
+    "T5",
+    "T9",
+    "Q4"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "y",
+     "vorzeichen": 1,
+     "messgroesse": "ellbogen_hub_ausholen",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "Dass bessere Spieler den Ellbogen ruhiger halten, ist an 9 Personen gemessen. Die Folge \"Dart zu tief\" ist Trainermeinung."
+  },
+  {
+   "id": "ellbogen_sinkt_vorschwung",
+   "titel": "Dein Ellbogen sinkt im Vorschwung",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "ellbogen_hub_vorschwung",
+     "art": "z",
+     "op": "<",
+     "wert": -2
+    }
+   ],
+   "ursache": "Der Ellbogen fällt, während die Hand nach vorn geht. Die Hand zieht dadurch eher nach unten.",
+   "tipp": "Lass den Ellbogen stehen oder leicht steigen und führe die Hand nach oben zum Ziel.",
+   "uebung": "15 Würfe auf die Doppel-20 mit dem Gedanken, die Hand über die Scheibe hinaus zu strecken.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T5",
+    "Q5"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "y",
+     "vorzeichen": 1,
+     "messgroesse": "ellbogen_hub_vorschwung",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "Leichtes Steigen des Ellbogens ist normal und wird nicht gemeldet."
+  },
+  {
+   "id": "ellbogen_nach_aussen",
+   "titel": "Dein Ellbogen weicht nach außen aus",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "ellbogen_seitlich",
+     "art": "z",
+     "op": ">",
+     "wert": 2
+    }
+   ],
+   "ursache": "Der Ellbogen verlässt die Linie zum Ziel und der Unterarm schwingt schräg.",
+   "tipp": "Stell dich so hin, dass Schulter, Ellbogen und Ziel ohne Druck auf einer Linie liegen.",
+   "uebung": "15 Würfe dicht neben einer Wand oder einem Türrahmen auf der Wurfarmseite, ohne sie zu berühren.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T2"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "x",
+     "vorzeichen": 1,
+     "messgroesse": "ellbogen_seitlich",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "Braucht die Ansicht von vorn oder hinten."
+  },
+  {
+   "id": "ellbogen_nach_innen",
+   "titel": "Dein Ellbogen weicht nach innen aus",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "ellbogen_seitlich",
+     "art": "z",
+     "op": "<",
+     "wert": -2
+    }
+   ],
+   "ursache": "Der Ellbogen wandert zum Körper und der Unterarm schwingt schräg.",
+   "tipp": "Drehe den Stand leicht, bis der Unterarm beim Zielen senkrecht unter der Hand steht.",
+   "uebung": "Fußposition mit Klebeband in kleinen Schritten verändern, je Position 9 Würfe, die beste behalten.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "x",
+     "vorzeichen": 1,
+     "messgroesse": "ellbogen_seitlich",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "Braucht die Ansicht von vorn oder hinten."
+  },
+  {
+   "id": "oberkoerper_dreht",
+   "titel": "Dein Oberkörper dreht mit",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "rumpf_drehung",
+     "art": "z",
+     "op": ">",
+     "wert": 2
+    }
+   ],
+   "ursache": "Die Wurfschulter dreht nach vorn und nimmt die Hand zur Seite mit.",
+   "tipp": "Spanne den Bauch leicht an und lass die Brust während des Wurfs in dieselbe Richtung zeigen.",
+   "uebung": "10 Würfe mit der freien Hand auf der Gürtelschnalle. Sie darf sich nicht mitdrehen.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T2"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "x",
+     "vorzeichen": -1,
+     "messgroesse": "rumpf_drehung",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "Braucht die Ansicht von vorn oder hinten und ist mit einer Kamera nur grob messbar."
+  },
+  {
+   "id": "kopf_unruhig",
+   "titel": "Dein Kopf bewegt sich vor dem Abwurf",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "kopf_bewegung",
+     "art": "z",
+     "op": ">",
+     "wert": 2
+    }
+   ],
+   "ursache": "Kopf und Auge wandern, kurz bevor der Dart die Hand verlässt.",
+   "tipp": "Schau bis zum Einschlag auf den einen Punkt, den du treffen willst.",
+   "uebung": "15 Würfe, bei denen du den Blick erst hebst, wenn du den Einschlag gehört hast.",
+   "beleg": "trainer",
+   "quellen": [
+    "Q5",
+    "T7"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 2,
+   "einschraenkung": "Längeres Fixieren verbesserte in zwei Studien die Treffer nicht (Q8, Q9). Der Tipp zielt auf den ruhigen Kopf."
+  },
+  {
+   "id": "nachschwung_abgebrochen",
+   "titel": "Du brichst den Wurf zu früh ab",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "ellbogen_winkel_ende",
+     "art": "z",
+     "op": "<",
+     "wert": -2
+    }
+   ],
+   "ursache": "Der Arm stoppt, bevor er so weit gestreckt ist wie bei deinen guten Würfen. Meist bremst du dann schon beim Loslassen.",
+   "tipp": "Strecke die Hand nach dem Loslassen weiter zum Ziel, bis die Finger darauf zeigen.",
+   "uebung": "10 Würfe, bei denen die Hand oben bleibt, bis der Dart steckt.",
+   "beleg": "trainer",
+   "quellen": [
+    "T3",
+    "T4",
+    "T6",
+    "T8"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "y",
+     "vorzeichen": 1,
+     "messgroesse": "ellbogen_winkel_ende",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 2,
+   "einschraenkung": "Nicht bis zum Schmerz strecken. Einzelne Spitzenspieler strecken bewusst nur halb."
+  },
+  {
+   "id": "nachschwung_schief",
+   "titel": "Deine Hand endet neben der Ziellinie",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "nachschwung_seitlich",
+     "art": "abs_z",
+     "op": ">",
+     "wert": 2
+    }
+   ],
+   "ursache": "Die Hand läuft zur Seite weg, statt dem Dart zu folgen.",
+   "tipp": "Zeige nach dem Loslassen mit den Fingern genau auf dein Zielfeld.",
+   "uebung": "15 Würfe auf die Trennlinie zwischen 20 und 1, am Ende prüfen, wohin die Finger zeigen.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T3",
+    "T4"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "x",
+     "vorzeichen": 1,
+     "messgroesse": "nachschwung_seitlich",
+     "beleg": "trainer"
+    }
+   ],
+   "prioritaet": 2,
+   "einschraenkung": "Braucht die Ansicht von vorn oder hinten."
+  },
+  {
+   "id": "zu_langsam",
+   "titel": "Du wirfst langsamer als bei deinen guten Würfen",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "hand_tempo",
+     "art": "z",
+     "op": "<",
+     "wert": -2
+    }
+   ],
+   "ursache": "Die Hand ist langsamer als sonst. Der Dart fliegt länger und fällt dabei tiefer.",
+   "tipp": "Wirf mit demselben ruhigen Schwung wie bei deinen besten Würfen, ohne den Dart zur Scheibe zu tragen.",
+   "uebung": "3 Aufnahmen lang nur auf gleiches Tempo achten und die Treffer ignorieren.",
+   "beleg": "physik",
+   "quellen": [
+    "P1",
+    "Q2"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "y",
+     "vorzeichen": 1,
+     "messgroesse": "hand_tempo",
+     "beleg": "physik"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "0,1 m/s weniger Dart-Tempo lassen den Dart rechnerisch rund 2 cm tiefer landen."
+  },
+  {
+   "id": "zu_schnell",
+   "titel": "Du wirfst schneller als bei deinen guten Würfen",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "hand_tempo",
+     "art": "z",
+     "op": ">",
+     "wert": 2
+    }
+   ],
+   "ursache": "Du legst mehr Kraft hinein als sonst. Der Dart fällt weniger und landet eher zu hoch.",
+   "tipp": "Nimm Kraft heraus und beschleunige gleichmäßig aus dem Unterarm.",
+   "uebung": "9 Würfe mit gefühlt 80 Prozent Kraft, danach das Tempo mit deinem Bereich vergleichen.",
+   "beleg": "physik",
+   "quellen": [
+    "P1",
+    "Q5"
+   ],
+   "erwarteter_treffer": [
+    {
+     "achse": "y",
+     "vorzeichen": 1,
+     "messgroesse": "hand_tempo",
+     "beleg": "physik"
+    }
+   ],
+   "prioritaet": 1,
+   "einschraenkung": "Mehr Tempo ist nicht grundsätzlich falsch, nur die Abweichung von deinem eigenen Wert."
+  },
+  {
+   "id": "richtung_schwankt",
+   "titel": "Deine Wurfrichtung schwankt",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "hand_richtung",
+     "art": "streuung",
+     "op": ">",
+     "wert": 1.8
+    }
+   ],
+   "ursache": "Die Hand verlässt die Umkehr mal steiler, mal flacher. Das wirkt direkt auf die Trefferhöhe.",
+   "tipp": "Beginne jeden Wurf aus derselben Handhöhe und führe die Hand immer durch denselben Punkt vor dem Auge.",
+   "uebung": "5 Aufnahmen nur auf die gleiche Startposition der Hand achten.",
+   "beleg": "physik",
+   "quellen": [
+    "P1",
+    "Q1",
+    "Q2"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 1,
+   "einschraenkung": "1 Grad Unterschied beim Abflug verschiebt den Treffer rechnerisch um rund 3 cm."
+  },
+  {
+   "id": "ausholen_schwankt",
+   "titel": "Du holst unterschiedlich weit aus",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "ellbogen_winkel_umkehr",
+     "art": "streuung",
+     "op": ">",
+     "wert": 1.8
+    }
+   ],
+   "ursache": "Der Umkehrpunkt liegt jedes Mal woanders. Tempo und Abwurf müssen das dann ausgleichen.",
+   "tipp": "Hol immer bis zum selben Punkt zurück, zum Beispiel bis kurz vor Wange oder Kinn.",
+   "uebung": "10 Trockenbewegungen ohne Loslassen bis zum festen Punkt, dann 9 Würfe.",
+   "beleg": "trainer",
+   "quellen": [
+    "Q5",
+    "T6"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 2,
+   "einschraenkung": ""
+  },
+  {
+   "id": "tempo_schwankt",
+   "titel": "Dein Wurftempo schwankt",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "hand_tempo",
+     "art": "streuung",
+     "op": ">",
+     "wert": 1.8
+    }
+   ],
+   "ursache": "Du wirfst mal schneller, mal langsamer. Das streut die Treffer in der Höhe.",
+   "tipp": "Zähl innerlich mit: zurück, kurz, vor. Behalte den Takt bei allen drei Darts.",
+   "uebung": "10 Aufnahmen mit einem Metronom in deinem Tempo.",
+   "beleg": "physik",
+   "quellen": [
+    "P1",
+    "Q3",
+    "T7"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 1,
+   "einschraenkung": "Zwei erfahrene Spieler schwankten nur um etwa 1,5 % (Q3)."
+  },
+  {
+   "id": "stockt",
+   "titel": "Dein Vorschwung stockt",
+   "ebene": "wurf",
+   "bedingungen": [
+    {
+     "messgroesse": "beschleunigung_einbrueche",
+     "art": "wert",
+     "op": ">=",
+     "wert": 1
+    }
+   ],
+   "ursache": "Die Hand wird im Vorschwung kurz langsamer, bevor du loslässt. Häufig steckt ein zu fester Griff dahinter.",
+   "tipp": "Halte den Dart nur so fest, dass er nicht rutscht, und wirf in einem Zug durch.",
+   "uebung": "10 Würfe mit bewusst leichtem Griff aus halber Entfernung, dann zurück an die Linie.",
+   "beleg": "trainer",
+   "quellen": [
+    "Q5",
+    "T3",
+    "T7"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 2,
+   "einschraenkung": "Den Griffdruck sieht die Kamera nicht. Er ist eine Vermutung."
+  },
+  {
+   "id": "rhythmus_schwankt",
+   "titel": "Dein Rhythmus schwankt",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "wurfabstand",
+     "art": "streuung",
+     "op": ">",
+     "wert": 1.8
+    }
+   ],
+   "ursache": "Die Pausen zwischen deinen Würfen sind sehr unterschiedlich.",
+   "tipp": "Mach vor jedem Dart dasselbe: aufnehmen, ansetzen, einmal atmen, werfen.",
+   "uebung": "5 Aufnahmen mit genau derselben Abfolge vor jedem Dart.",
+   "beleg": "hinweis",
+   "quellen": [
+    "Q7",
+    "T7"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 3,
+   "einschraenkung": "Beobachtet beim Vergleich von einem Profi mit einem Freizeitspieler."
+  },
+  {
+   "id": "stand_wechselt",
+   "titel": "Du stehst nicht immer gleich",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "fuss_versatz",
+     "art": "streuung",
+     "op": ">",
+     "wert": 1.8
+    }
+   ],
+   "ursache": "Dein vorderer Fuß steht von Aufnahme zu Aufnahme woanders. Damit ändern sich Abstand und Winkel zum Ziel.",
+   "tipp": "Markiere deine Fußposition und stell dich jedes Mal genau darauf.",
+   "uebung": "Ein Stück Klebeband an die Abwurflinie, eine Woche lang benutzen.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T3",
+    "T4"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 2,
+   "einschraenkung": ""
+  },
+  {
+   "id": "dritter_dart",
+   "titel": "Beim dritten Dart gehst du zu früh los",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "rumpf_vorschub",
+     "art": "dritter_minus_erste",
+     "op": ">",
+     "wert": 5
+    }
+   ],
+   "ursache": "Beim dritten Dart schiebt dein Körper mehr nach vorn als bei den ersten beiden.",
+   "tipp": "Bleib nach dem dritten Dart stehen, bis er steckt.",
+   "uebung": "Nimm einen vierten Dart oder einen Stift in die freie Hand, damit der dritte sich nicht wie der letzte anfühlt.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T9"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 2,
+   "einschraenkung": ""
+  },
+  {
+   "id": "ziel_versatz",
+   "titel": "Du triffst eng, aber neben dem Ziel",
+   "ebene": "serie",
+   "bedingungen": [
+    {
+     "messgroesse": "treffer",
+     "art": "versatz_groesser_streuung",
+     "op": ">",
+     "wert": 1
+    }
+   ],
+   "ursache": "Deine Darts liegen gleichmäßig beieinander, nur an der falschen Stelle. Der Wurf ist also wiederholbar, das Zielen passt nicht.",
+   "tipp": "Ändere nicht deinen Wurf. Prüfe zuerst, ob der Dart beim Zielen vor deinem führenden Auge liegt.",
+   "uebung": "Führendes Auge testen, dann 15 Würfe mit demselben Zielpunkt aufnehmen und den Versatz vergleichen.",
+   "beleg": "trainer",
+   "quellen": [
+    "T1",
+    "T2"
+   ],
+   "erwarteter_treffer": [],
+   "prioritaet": 1,
+   "einschraenkung": ""
+  }
+ ],
+ "nicht_messbar": [
+  {
+   "thema": "Genauer Abwurfzeitpunkt",
+   "grund": "Entscheidend sind wenige Millisekunden (Q1, Q2). Bei 30 Bildern/s liegen 33 ms zwischen zwei Bildern, bei 240 noch 4 ms. Nie als sichere Ursache ausgeben."
+  },
+  {
+   "thema": "Griffdruck und Fingerkontakt",
+   "grund": "Von außen nicht sichtbar. Höchstens als Vermutung nennen."
+  },
+  {
+   "thema": "Blickrichtung",
+   "grund": "Mit normaler Kamera zu ungenau. Zwei Studien fanden außerdem keinen Nutzen für die Treffer."
+  }
+ ],
+ "quellen": {
+  "Q1": {
+   "typ": "studie",
+   "text": "Nasu, Matsuo, Kadota (2014), PLoS ONE 9(2): e88536. 8 Experten, 8 Anfänger, 480 Hz.",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3922883",
+   "aussage": "Streuung der Handbahn: Experten 21 mm, Anfänger 65 mm. Die Schwankung des Abwurfzeitpunkts zum höchsten Punkt der Hand war gleich (je 2,4 ms). Experten nutzen zwei verschiedene Strategien."
+  },
+  "Q2": {
+   "typ": "studie",
+   "text": "Smeets, Frens, Brenner (2002), Exp Brain Res. 4 Personen, je 120 Würfe.",
+   "url": "https://personal.fbw.vu.nl/~jsmeets/2002/Darts_timing-EBR02.pdf",
+   "aussage": "1 ms Zeitfehler verschiebt den Treffer um 7 bis 17 mm. Später losgelassen heißt tiefer. Der Zeitpunkt ist nach Ansicht der Autoren nicht der begrenzende Faktor."
+  },
+  "Q3": {
+   "typ": "studie",
+   "text": "Burke, Yeadon, Loughborough University. 2 Spieler, je 18 Würfe, 800 Hz.",
+   "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/3166/2970",
+   "aussage": "Handtempo schwankt um 1,5 bis 1,6 %. Der Abwurfzeitpunkt erklärt den Großteil der Höhenstreuung. Widerspricht damit teilweise Q2. Geworfen wurde ein Ball."
+  },
+  "Q4": {
+   "typ": "studie",
+   "text": "Endo, Miyanishi, Sendai University. 4 Wettkampf-, 5 Freizeitspieler, 250 Hz.",
+   "url": "https://ojs.ub.uni-konstanz.de/cpa/article/view/6017/5498",
+   "aussage": "Körperschwerpunkt vor und zurück: 5 gegen 30 mm. Schulter- und Ellbogenbewegung bei Wettkampfspielern rund ein Viertel."
+  },
+  "Q5": {
+   "typ": "studie",
+   "text": "Chen u. a., arXiv 2604.01130v2 (Vorabdruck). 7 Personen, 2.396 Würfe, Kinect.",
+   "url": "https://arxiv.org/html/2604.01130v2",
+   "aussage": "Vergleich mit den eigenen besten Würfen statt mit einem Ideal. Stufen bei 1 und 2 Standardabweichungen. Vier Profis lagen beim Ellbogenwinkel im Abwurf zwischen 27 und 81 Grad Beugung. Die Trainingswirkung wurde nicht geprüft."
+  },
+  "Q6": {
+   "typ": "studie",
+   "text": "Wells, Yeoman, McGeown, Hume, AUT. 1 Halbprofi, 96 Würfe, 250 Hz.",
+   "url": "https://sprinz.aut.ac.nz/__data/assets/pdf_file/0019/202942/066_1549_Wells.pdf",
+   "aussage": "Treffer und Fehlwürfe unterschieden sich bei keinem Gelenkwinkel des Wurfarms."
+  },
+  "Q7": {
+   "typ": "studie",
+   "text": "Walsh u. a. (2011), BSN. 1 Profi, 1 Freizeitspieler.",
+   "url": "https://cora.ucc.ie/bitstreams/053aa973-df65-40a3-8285-86d54a9e74c2/download",
+   "aussage": "Der Profi warf in fast gleichem Takt. Schwankender Schwerpunkt hing schwach mit seitlichem Abweichen zusammen (0,19)."
+  },
+  "Q8": {
+   "typ": "studie",
+   "text": "Querfurth u. a. (2016), Frontiers in Psychology. 20 Personen.",
+   "url": "https://www.frontiersin.org/articles/10.3389/fpsyg.2016.00633/full",
+   "aussage": "Längerer ruhiger Blick sagte keine bessere Genauigkeit voraus."
+  },
+  "Q9": {
+   "typ": "studie",
+   "text": "Training des ruhigen Blicks (2020), Frontiers in Sports and Active Living. 36 Anfänger.",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7739699/",
+   "aussage": "Der ruhige Blick wurde länger, die Treffer wurden nicht messbar besser."
+  },
+  "Q10": {
+   "typ": "studie",
+   "text": "Lohse, Sherwood, Healy (2010), Human Movement Science 29(4). Nur Kurzfassung gelesen.",
+   "url": "https://profiles.wustl.edu/en/publications/how-changing-the-focus-of-attention-affects-performance-kinematic/",
+   "aussage": "Aufmerksamkeit auf das Ziel statt auf den Körper brachte weniger Fehler. Q8 fand diesen Vorteil nicht."
+  },
+  "Q11": {
+   "typ": "studie",
+   "text": "van Beers, van der Meer, Veerman (2013), PLoS ONE. 8 Experten, 9 Anfänger.",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3656833",
+   "aussage": "Anfänger korrigieren nach einem Fehlwurf eher zu stark, Experten nicht."
+  },
+  "Q12": {
+   "typ": "studie",
+   "text": "Studie zum Dartflug (2018), Sports Engineering, 10.1007/s12283-018-0279-9.",
+   "url": "https://link.springer.com/article/10.1007%2Fs12283-018-0279-9",
+   "aussage": "Typisch: 6,0 m/s, 16,5 Grad Abflugwinkel, 2,07 m Flugstrecke."
+  },
+  "P1": {
+   "typ": "rechnung",
+   "text": "Eigene Rechnung: Wurfparabel ohne Luftwiderstand mit den Werten aus Q12.",
+   "url": "",
+   "aussage": "0,1 m/s = 2,1 cm Höhe. 1 Grad steiler = 3,3 cm Höhe. 1 Grad seitlich = 3,6 cm."
+  },
+  "T1": {
+   "typ": "trainer",
+   "text": "Bolo, Throwing Errors (Privatseite)",
+   "url": "https://pages.cs.wisc.edu/~bolo/darts/throw_errors.html",
+   "aussage": "Fehlerbilder mit Trefferlage."
+  },
+  "T2": {
+   "typ": "trainer",
+   "text": "Game and Entertain, Darts links/rechts (Hobbyseite)",
+   "url": "https://gameandentertain.com/darts-keep-going-left-or-right-4-common-causes-and-fixes/",
+   "aussage": "Körperdrehung, Ellbogen, Auge."
+  },
+  "T3": {
+   "typ": "trainer",
+   "text": "Global Darts, Coaching Clinic 41",
+   "url": "https://globaldarts.de/globalDartsEN/sport/Dartsperformance/DPCC41.html",
+   "aussage": "Stand, Körperruhe, Loslassen, Nachschwung."
+  },
+  "T4": {
+   "typ": "trainer",
+   "text": "Andy Cornwall, Darts Corner (laut Seite Ex-Tourkarteninhaber, 15 Jahre Trainer)",
+   "url": "https://www.dartscorner.co.uk/blogs/how-to/how-to-throw-a-dart",
+   "aussage": "Ellbogen ruhig, Handgelenk mitnehmen, ganz durchstrecken."
+  },
+  "T5": {
+   "typ": "trainer",
+   "text": "Game and Entertain, Darts zu tief (Hobbyseite); führendes Auge siehe T2",
+   "url": "https://gameandentertain.com/how-to-stop-darts-dropping-low-causes-and-fixes/",
+   "aussage": "Ellbogen, Kraft, spätes Loslassen."
+  },
+  "T6": {
+   "typ": "trainer",
+   "text": "ZDFheute mit Thomas Tyka und Christian Krüger",
+   "url": "https://www.zdfheute.de/ratgeber/darts-tipps-sport-bewegung-hand-arm-fuss-griff-100.html",
+   "aussage": "Fester Stand, immer gleicher Ablauf, Arm ganz durchstrecken."
+  },
+  "T7": {
+   "typ": "trainer",
+   "text": "Harald Jansenberger, 150 Übungen zur Verbesserung der Wurftechnik (Leseprobe)",
+   "url": "https://www.hofmann-verlag.de/pdfs/9942.pdf",
+   "aussage": "Stand, Schulter, Kopf, Handgelenk und Rhythmus als Faktoren. Technik unabhängig vom Treffer üben."
+  },
+  "T8": {
+   "typ": "trainer",
+   "text": "Darts Corner, Anfängerfehler",
+   "url": "https://www.dartscorner.co.uk/blogs/how-to/vermeiden-von-fehlern-fur-anfanger",
+   "aussage": "Fehlender Nachschwung, falscher Loslasspunkt."
+  },
+  "T9": {
+   "typ": "trainer",
+   "text": "Global Darts, Coaching Clinic 24",
+   "url": "https://globaldarts.de/globalDartsEN/sport/Dartsperformance/DPCC24.html",
+   "aussage": "Ellbogen sinkt vor dem Abwurf, dritter Dart."
+  }
+ }
+}
