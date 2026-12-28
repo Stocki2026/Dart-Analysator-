@@ -106,8 +106,12 @@
     <label for="vMode">Sprachausgabe</label><select id="vMode"></select>
     <label for="vName">Stimme</label><select id="vName"></select>
     <label for="vRate">Sprechtempo</label><select id="vRate"><option value="0.85">Langsam</option><option value="1">Normal</option><option value="1.2">Schnell</option></select>
-    <label for="verlaufDauer">Armbewegung nach dem Wurf zeigen</label><select id="verlaufDauer"><option value="0">Aus</option><option value="2">2 Sekunden</option><option value="3">3 Sekunden</option><option value="4">4 Sekunden</option><option value="5">5 Sekunden</option><option value="6">6 Sekunden</option><option value="8">8 Sekunden</option><option value="10">10 Sekunden</option><option value="15">15 Sekunden</option></select>
+    <label for="verlaufDauer">Wiederholung, Dauer je Wurf</label><select id="verlaufDauer"><option value="2">2 Sekunden</option><option value="3">3 Sekunden</option><option value="4">4 Sekunden</option><option value="5">5 Sekunden</option><option value="6">6 Sekunden</option><option value="8">8 Sekunden</option><option value="10">10 Sekunden</option><option value="15">15 Sekunden</option></select>
   </div>
+  <fieldset><legend>Wann willst du die Wiederholung sehen?</legend>
+    <label><input type="checkbox" data-wann="wurf"> Nach jedem Wurf</label>
+    <label><input type="checkbox" data-wann="ziehen"> Alle Würfe, während du die Pfeile ziehst</label>
+    <label><input type="checkbox" data-wann="zurueck"> Alle Würfe, wenn du zurück an der Abwurflinie bist</label></fieldset>
   <p class="note" id="vNone" hidden>Auf diesem Rechner ist keine deutsche Stimme installiert. In Windows findest du sie unter Einstellungen, Zeit und Sprache, Spracherkennung, Stimmen hinzufügen.</p>
   <p class="small" id="rechnet"></p>
   <p class="small">Wurfarm und Körpergröße stehen jetzt unter „Personen“. Tipps gibt es nur in der Tagesanalyse, nie nach einem Wurf.</p>

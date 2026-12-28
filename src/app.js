@@ -155,7 +155,7 @@ async function startExtra(c) {
   await cam.start(c.dev); cam.onend = () => dropExtra(c.id); cam.box = box; extra.set(c.id, cam); $('#thumbs').append(box);
 }
 function dropExtra(id) { const x = extra.get(id); if (x) { x.stop(); x.box.remove(); extra.delete(id); scheibeAus(id); } }
-function stopCams() { S.running = false; S.wake?.release().catch(() => {}); S.wake = null; side.stop(); [...extra.keys()].forEach(dropExtra); $('#camBtn').textContent = 'Kameras starten'; $('#checks').replaceChildren(); lastPose = null; verlauf.leere(); if (S.mode === 'live') { const c = $('#cv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('#empty').hidden = false; } }
+function stopCams() { S.running = false; S.wake?.release().catch(() => {}); S.wake = null; side.stop(); [...extra.keys()].forEach(dropExtra); $('#camBtn').textContent = 'Kameras starten'; $('#checks').replaceChildren(); lastPose = null; verlauf.leere(); runde.leere(); if (S.mode === 'live') { const c = $('#cv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('#empty').hidden = false; } }
 side.onend = () => { stopCams(); say('Die Seitenkamera wurde getrennt.'); };
 
 side.onframe = async (t, bmp) => {
@@ -165,14 +165,15 @@ side.onframe = async (t, bmp) => {
   try {
     const r = await live.detect(await createImageBitmap(bmp), t);
     live.dauer = live.dauer ? live.dauer * 0.9 + r.ms * 0.1 : r.ms; lastPose = r; verlauf.merke(t, r.L); checkSetup(t, r);
-    if (r.L && det.push(t, r.L) != null) { flash = performance.now(); beep(); captureLive(t, det.arm); }
+    if (r.L && det.push(t, r.L) != null) { flash = performance.now(); beep(); verlauf.stop(); captureLive(t, det.arm, r.L); }
+    else { const m = runde.push(t, r.L); if (m) wiederhole(m); }
   } catch (e) { say('Erkennung gestört: ' + e.message); }
   liveBusy = false;
 };
 /* Die Auswertung beginnt sofort mit den Bildern bis zur Meldung, der Rest kommt nach, sobald er aufgenommen ist.
    Mehrere Würfe und Kameras laufen gleichzeitig, eingetragen wird in der Reihenfolge der Würfe. */
-async function captureLive(t, arm) {
-  const id = crypto.randomUUID(), t0 = performance.now(); wurfGemeldet(id, t); S.jobs++;
+async function captureLive(t, arm, L) {
+  const id = crypto.randomUUID(), t0 = performance.now(); wurfGemeldet(id, t); runde.wurf(id, t, L); S.jobs++;
   const a = t - 2000, b = t + 850, bisher = [];
   const folge = (cam, d) => {
     const mitte = side.ring.length ? side.ring[side.ring.length - 1].t : t, eins = cam.grab(a + d, mitte, t + d - 750, t + d + 350);
@@ -191,7 +192,7 @@ async function captureLive(t, arm) {
   queue = queue.then(async () => {
     const [sf, v, l] = await daten, shot = l.filter(Boolean).pop();
     return eintragen(sf, ex.map((x, i) => ({ cam: x.c.id, name: x.name, view: x.view, frames: v[i] })), t, shot ? shot.blob : null, id);
-  }).then(th => { S.dauer = performance.now() - t0; if (!th) { verlauf.verwerfe(id); wurfVerworfen(id); } }).catch(e => { wurfVerworfen(id); say('Auswertung fehlgeschlagen: ' + e.message); }).finally(() => { S.jobs--; });
+  }).then(th => { S.dauer = performance.now() - t0; if (!th) { verlauf.verwerfe(id); runde.verwerfe(id); wurfVerworfen(id); } }).catch(e => { wurfVerworfen(id); say('Auswertung fehlgeschlagen: ' + e.message); }).finally(() => { S.jobs--; });
 }
 let queue = Promise.resolve(), cancelled = false;
 
@@ -435,8 +436,19 @@ function fit(w, h) { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.h
 const line = (p, col, wd, dash) => { g.strokeStyle = col; g.lineWidth = wd; g.lineJoin = g.lineCap = 'round'; g.setLineDash(dash || []); g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.setLineDash([]); };
 const dot = (q, col, r) => { g.fillStyle = col; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill(); };
 function arm(p, col, k, dash) { line([p.sh, p.el, p.wr], '#000a', 5 * k + 3, dash); line([p.sh, p.el, p.wr], col, 5 * k, dash); if (!dash) [p.sh, p.el, p.wr].forEach(q => dot(q, col, 7 * k)); }
-/* Wurfverlauf nach jedem Wurf, Dauer in Sekunden aus den Einstellungen, 0 = aus. Ein Klick ins Bild beendet ihn. */
-const verlauf = new Koerper.Verlauf(g, { dauer: () => store.get('verlauf', 5), sichtbar: () => S.mode === 'live' && S.running, groesse: (w, h) => { fit(w, h); say(''); } });
+/* Armbewegung mit Verlauf, Dauer je Wurf aus den Einstellungen. Ein Klick ins Bild beendet sie. */
+const verlauf = new Koerper.Verlauf(g, { dauer: () => wann().wurf ? jeWurf() : 0, sichtbar: () => S.mode === 'live' && S.running, groesse: (w, h, text) => { fit(w, h); say(text); } });
+/* Wann die Armbewegung gezeigt wird: nach jedem Wurf einzeln, alle Würfe der Aufnahme beim Pfeileziehen oder nach dem Zurückkommen */
+const wann = () => ({ wurf: store.get('verlauf', 5) !== 0, ziehen: true, zurueck: false, ...store.get('wann', {}) }), jeWurf = () => store.get('verlauf', 5) || 5;
+const runde = new Koerper.Runde();
+function wiederhole({ wann: w, ids }) {
+  if (!wann()[w] || verlauf.lauf) return; // läuft sie vom Ziehen noch, nicht von vorn beginnen
+  verlauf.reihe(async gilt => { // letzten Wurf fertig auswerten und seine eigene Anzeige auslaufen lassen, höchstens 10 s
+    for (let i = 0; i < 100 && gilt() && (S.jobs || verlauf.an); i++) await sleep(100);
+    const l = ids.map(id => [id, S.clips.get(id)]).filter(x => x[1]);
+    return l.map(([id, c], i) => ({ id, bilder: c.frames, posen: c.frames.filter(f => f.L), arm: S.throws.find(t => t.id === id)?.arm || S.arm, T: c.r.t, dauer: jeWurf(), text: `Wurf ${i + 1} von ${l.length}` }));
+  });
+}
 cv.addEventListener('click', () => verlauf.stop());
 const pick = L => { const k = Analysis.ARM[S.arm]; return { sh: L[k.sh], el: L[k.el], wr: L[k.wr] }; };
 function drawLive(bmp, plain) {
@@ -658,12 +670,13 @@ function openSettings() {
   const d = $('#setDlg'), l = voices();
   $('#vMode').replaceChildren(...MODES.map(([v, t]) => el('option', { value: v, textContent: t }))); $('#vMode').value = S.voice.mode;
   $('#vName').replaceChildren(el('option', { value: '', textContent: 'Automatisch' }), ...l.map(v => el('option', { value: v.name, textContent: v.name }))); $('#vName').value = S.voice.name;
-  $('#vRate').value = S.voice.rate; $('#verlaufDauer').value = store.get('verlauf', 5); $('#vNone').hidden = !!l.length; $('#rechnet').textContent = live ? `Erkennung rechnet auf: ${live.ort || 'wird geladen'}. ` + (live.dauer ? `Laufend ${Math.round(live.dauer)} ms je Bild. ` : '') + (S.dauer ? `Der letzte Wurf war nach ${de(S.dauer / 1000, 1)} Sekunden ausgewertet.` : '') : 'Starte die Kameras, dann steht hier, womit die Erkennung rechnet.'; d.showModal();
+  $('#vRate').value = S.voice.rate; $('#verlaufDauer').value = jeWurf(); for (const x of document.querySelectorAll('[data-wann]')) x.checked = wann()[x.dataset.wann]; $('#vNone').hidden = !!l.length; $('#rechnet').textContent = live ? `Erkennung rechnet auf: ${live.ort || 'wird geladen'}. ` + (live.dauer ? `Laufend ${Math.round(live.dauer)} ms je Bild. ` : '') + (S.dauer ? `Der letzte Wurf war nach ${de(S.dauer / 1000, 1)} Sekunden ausgewertet.` : '') : 'Starte die Kameras, dann steht hier, womit die Erkennung rechnet.'; d.showModal();
 }
 speechSynthesis.getVoices(); // stößt das Laden der Windows-Stimmen an
 $('#setBtn').onclick = openSettings;
 for (const [id, k, f] of [['#vMode', 'mode', String], ['#vName', 'name', String], ['#vRate', 'rate', Number]]) $(id).onchange = e => { S.voice[k] = f(e.target.value); store.set('voice', S.voice); };
-$('#verlaufDauer').onchange = e => store.set('verlauf', +e.target.value);
+$('#verlaufDauer').onchange = e => { store.set('wann', wann()); store.set('verlauf', +e.target.value); };
+for (const x of document.querySelectorAll('[data-wann]')) x.onchange = () => store.set('wann', { ...wann(), [x.dataset.wann]: x.checked });
 $('#vTest').onclick = () => speak('Kamera bereit. Du kannst werfen.');
 
 /* ---------- Rahmen ---------- */

@@ -17,4 +17,15 @@ ok('Umkehrpunkt aus laufender Erkennung', K.grob(posen, 1450, 'right').back === 
 const auf = []; const g = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => auf.push([k, ...a]), set: (o, k, v) => (o[k] = v, true) });
 K.zeichne(g, L(100), 'right', 1); ok('Beide Arme und Körper gezeichnet', auf.filter(a => a[0] === 'stroke').length === 34);
 auf.length = 0; const blind = L(100).map((p, i) => i === 13 || i === 15 || i === 19 ? [p[0], p[1], .1] : p); K.zeichne(g, blind, 'right', 1); ok('Unsichtbarer Arm wird nicht geraten', auf.filter(a => a[0] === 'stroke').length === 28);
+// Aufnahme zu Ende: weg von der Abwurfstelle und zurück
+const M = (x, v = .9) => Array.from({ length: 33 }, (_, i) => [x, i === 11 || i === 12 ? 100 : 200, v]);
+const lauf = (würfe, wege) => { const r = new K.Runde(), aus = []; for (const [id, t, x] of würfe) r.wurf(id, t, M(x ?? 300)); for (const [a, b, x] of wege) for (let t = a; t < b; t += 33) { const e = r.push(t, x == null ? null : M(x)); if (e) aus.push([t, e.wann + ':' + e.ids.join('')]); } return aus; };
+const drei = [['a', 1000], ['b', 4000], ['c', 7000]];
+let e = lauf(drei, [[7100, 9000, 300], [9000, 15000, null], [15000, 20000, 320]]); ok('Beim Ziehen und nach dem Zurückkommen je einmal alle drei', e.map(x => x[1]).join() === 'ziehen:abc,zurueck:abc' && e[0][0] < 11100 && e[1][0] < 15500);
+e = lauf(drei, [[7100, 9000, 300], [9000, 15000, 900], [15000, 16000, 600], [16000, 18000, 310]]); ok('Auch wenn die Scheibe im Bild ist, erst an der Abwurflinie', e.length === 2 && e[1][0] >= 16300);
+ok('Stehen bleiben löst nichts aus', !lauf(drei, [[7100, 30000, 330]]).length);
+ok('Kurz nicht erkannt löst nichts aus', !lauf(drei, [[7100, 9000, 300], [9000, 10500, null], [10500, 15000, 300]]).length);
+ok('Ein einzelner Wurf wird nicht wiederholt', !lauf([['a', 1000]], [[1100, 9000, null], [9000, 12000, 300]]).length);
+e = lauf([...drei, ['x', 12000, 900]], [[12100, 16000, 900], [16000, 18000, 300]]); ok('Armbewegung an der Scheibe zählt nicht mit', e.length === 2 && e.every(x => x[1].endsWith(':abc')));
+{ const r = new K.Runde(); drei.forEach(w => r.wurf(w[0], w[1], M(300))); for (let t = 8000; t < 14000; t += 33) r.push(t, null); r.wurf('d', 14100, M(300)); ok('Neuer Wurf vor der Wiederholung beginnt eine neue Aufnahme', r.ids.join() === 'd'); }
 console.log(fails ? `${fails} FEHLER` : 'ALLES OK'); process.exit(fails ? 1 : 0);

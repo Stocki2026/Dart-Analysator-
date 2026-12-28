@@ -62,6 +62,30 @@
     return u < TEIL[0] ? von(a, T.back, u / TEIL[0]) : u < TEIL[1] ? von(T.back, b, (u - TEIL[0]) / (TEIL[1] - TEIL[0])) : von(b, c, (u - TEIL[1]) / (TEIL[2] - TEIL[1]));
   }
 
+  /* Verfolgt eine Aufnahme: geworfen, von der Abwurfstelle weg (Darts ziehen) und wieder zurück. push() meldet einmal
+     { wann: 'ziehen', ids } und danach einmal { wann: 'zurueck', ids }. Ab zwei Würfen, falls einer nicht erkannt wurde. */
+  const FORT = 2, FORT_MS = 2000, DA_MS = 400; // Abstand in Rumpflängen, etwa 1 m
+  class Runde {
+    constructor() { this.leere(); }
+    leere() { this.ids = []; this.ort = null; this.fort = this.da = null; this.gegangen = false; }
+    static stelle(L) { if (!L || (L[11][2] + L[12][2] + L[23][2] + L[24][2]) / 4 < 0.4) return null; const s = mitte(L[11], L[12]), h = mitte(L[23], L[24]); return { x: h[0], l: Math.hypot(s[0] - h[0], s[1] - h[1]) || 1 }; }
+    weit(o) { return !!this.ort && Math.abs(o.x - this.ort.x) > FORT * this.ort.l; }
+    wurf(id, t, L) {
+      const o = Runde.stelle(L); if (o && this.weit(o) && t - this.t < 60000) return; // Armbewegung an der Scheibe, kein Wurf
+      if (this.gegangen) this.leere();
+      this.ids = [...this.ids, id].slice(-3); this.ort = o || this.ort; this.t = t; this.fort = this.da = null;
+    }
+    verwerfe(id) { this.ids = this.ids.filter(x => x !== id); }
+    push(t, L) {
+      if (!this.ort || this.ids.length < 2) return null;
+      const o = Runde.stelle(L);
+      if (!o || this.weit(o)) { this.da = null; this.fort ??= t; if (this.gegangen || t - this.fort < FORT_MS) return null; this.gegangen = true; return { wann: 'ziehen', ids: this.ids }; }
+      this.da ??= t; if (t - this.da < DA_MS) return null; // kurzes Aufflackern der Erkennung zählt nicht
+      this.fort = null; if (!this.gegangen) return null;
+      const ids = this.ids; this.leere(); return { wann: 'zurueck', ids };
+    }
+  }
+
   /* Zeigt nach einem Wurf die Armbewegung mit Verlauf. Beginnt sofort mit den laufend erkannten Punkten
      und wechselt ohne Neustart auf die genauen, sobald die Auswertung fertig ist. */
   class Verlauf {
@@ -76,21 +100,25 @@
       for (const [s, f] of [[andere(wurfarm), FARBE.arm], [wurfarm, FARBE.hand]]) weg(this.g, l.filter(p => n - p.t < 700 && p.L[P[s].wr][2] > 0.4).map(p => p.L[P[s].wr]), f, 4 * k, true);
     }
     start(id, bilder, t, arm) {
+      this.lauf = null;
       const posen = this.posen.filter(p => p.t > t - 2000 && p.t < t + 900);
       this.zeige({ id, bilder, posen, arm, T: grob(posen, t, arm) });
     }
     /* Genaue Auswertung ist da. Läuft dieser Wurf gerade, nur die Punkte austauschen. */
     genau(id, frames, T, arm) { const w = this.w; if (w && w.id === id) Object.assign(w, { bilder: frames, posen: frames.filter(f => f.L), arm, T }); }
+    /* Mehrere Würfe nacheinander. hole(gilt) liefert sie, sobald sie ausgewertet sind. Klick, neuer Wurf oder eine andere Ansicht beenden die ganze Reihe. */
+    async reihe(hole) { const lauf = this.lauf = {}, l = await hole(() => this.lauf === lauf); for (const w of l) if (this.lauf !== lauf || !await this.zeige(w)) break; if (this.lauf === lauf) this.lauf = null; }
+    /* true, wenn die Anzeige bis zum Ende lief */
     async zeige(w) {
-      const s = this.o.dauer() * 1000; if (!s || w.posen.length < 5 || w.bilder.length < 5 || !this.o.sichtbar()) return;
+      const s = (w.dauer || this.o.dauer()) * 1000; if (!s || w.posen.length < 5 || w.bilder.length < 5 || !this.o.sichtbar()) return;
       this.stop(true); this.w = w; const t0 = performance.now(); let u = 0;
       try { while (this.w === w && this.o.sichtbar() && (u = (performance.now() - t0) / s) < 1) { await this.bild(w, u); await new Promise(requestAnimationFrame); } } catch { /* Bild nicht lesbar, zurück zum Livebild */ }
-      if (this.w === w) this.stop();
+      const ganz = this.w === w && u >= 1; if (this.w === w) this.stop(true); return ganz;
     }
     async bild(w, u) {
       const t = zeitpunkt(w.T, u), f = w.bilder.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), g = this.g;
       if (w.f !== f) { const b = await createImageBitmap(f.blob); if (this.w !== w) return b.close(); w.b && w.b.close(); w.b = b; w.f = f; }
-      const k = w.b.width / 900, q = P[w.arm]; this.o.groesse(w.b.width, w.b.height); g.drawImage(w.b, 0, 0);
+      const k = w.b.width / 900, q = P[w.arm]; this.o.groesse(w.b.width, w.b.height, w.text || ''); g.drawImage(w.b, 0, 0);
       const bis = w.posen.filter(p => p.t >= w.T.aim && p.t <= t), jetzt = haltung(w.posen, t);
       // Armhaltungen seit dem Umkehrpunkt als Fächer, höchstens acht, damit das Bild lesbar bleibt
       const schritt = Math.max(1, (w.T.end - w.T.back) / 8);
@@ -104,8 +132,8 @@
     }
     /* Ohne Kennung immer, sonst nur, wenn gerade dieser Wurf läuft */
     verwerfe(id) { if (this.w && this.w.id === id) this.stop(); }
-    stop(still) { const w = this.w; if (!w) return; this.w = null; w.b && w.b.close(); w.b = null; if (!still) this.o.ende && this.o.ende(); }
+    stop(still) { if (!still) this.lauf = null; const w = this.w; if (!w) return; this.w = null; w.b && w.b.close(); w.b = null; if (!still) this.o.ende && this.o.ende(); }
   }
-  const api = { zeichne, weg, haltung, grob, zeitpunkt, Verlauf, FARBE };
+  const api = { zeichne, weg, haltung, grob, zeitpunkt, Runde, Verlauf, FARBE };
   if (typeof module !== 'undefined') module.exports = api; else root.Koerper = api;
 })(typeof self !== 'undefined' ? self : this);

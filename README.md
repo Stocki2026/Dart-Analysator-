@@ -20,7 +20,7 @@ Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen 
 4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
 
 ## Nach dem Wurf
-Du siehst sofort deine Armbewegung mit Verlauf, etwa 5 Sekunden lang. Die Dauer stellst du unter **Einstellungen** ein. Das Programm verfolgt den ganzen Körper mit beiden Armen. Die genaue Auswertung läuft nebenher, du kannst gleich weiterwerfen.
+Du siehst sofort deine Armbewegung mit Verlauf, etwa 5 Sekunden lang. Die Dauer stellst du unter **Einstellungen** ein. Das Programm verfolgt den ganzen Körper mit beiden Armen. Die genaue Auswertung läuft nebenher, du kannst gleich weiterwerfen. Gehst du zur Scheibe, um die Pfeile zu ziehen, laufen alle Würfe der Aufnahme noch einmal nacheinander. Wann und wie lange, stellst du unter „Einstellungen“ ein.
 
 ## Tagesanalyse
 Tipps bekommst du nur, wenn du die **Tagesanalyse** öffnest. Ab 9 Würfen und 20 Treffern vergleicht sie dich mit deinen eigenen besten Würfen, ab 30 Treffern prüft sie, welche Abweichung mit deinen Fehlwürfen zusammenhängt.
