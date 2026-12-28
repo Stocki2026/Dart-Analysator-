@@ -1,6 +1,6 @@
 {
   "name": "dartwurf-analysator",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Analysiert den Dartwurf per Kamera",
   "main": "main.js",
   "scripts": {

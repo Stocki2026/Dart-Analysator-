@@ -39,6 +39,12 @@ for (const fps of [30, 60, 240]) for (const mirror of [1, -1]) {
   check('Abwurfzeit-Fehler ms', v('relErr'), 0, fps < 50 ? 30 : 15);
   console.log('     Streuung Zielwinkel', A.sd(acc.zielwinkel).toFixed(1), 'Umkehr', A.sd(acc.ellbogen_winkel_umkehr).toFixed(1), 'Absacken', (A.sd(acc.ellbogen_hub_vorschwung) * .2628).toFixed(1), 'cm, Tempo', v('hand_tempo').toFixed(1), 'Unterarmlängen/s, Stocken', v('beschleunigung_einbrueche').toFixed(2));
 }
+// Unter Last kommen einzelne Bilder mit zu spätem Zeitstempel an. Gute Würfe dürfen deshalb nicht verworfen werden.
+{
+  let weg = 0, N = 400;
+  for (let i = 0; i < N; i++) { const { fr } = make({ fps: 60, drop: 8, back: 58, fwd: 180 }); for (const f of fr) if (rnd() < 0.3) f.t += 5 + 8 * rnd(); if (A.analyzeSide(fr, { arm: 'right', height: 180, trigger: 1970 }).error) weg++; }
+  check('Verworfen bei 30 % späten Bildern, %', 100 * weg / N, 0, 2);
+}
 // Kein Fehlalarm: Arm nur senken, Arm heben
 const lower = []; for (let i = 0; i < 60; i++) { const f = ease((i - 20) / 15), L = Array.from({ length: 33 }, () => [300, 300, .9]); L[14] = [300 + 100 * (1 - f), 300 + 100 * f, .9]; L[16] = [300 + 100 * (1 - f), 220 + 260 * f, .9]; lower.push({ t: i * 33, L }); }
 const d1 = new A.ThrowDetector('right'); const fa = lower.filter(f => d1.push(f.t, f.L) != null).length + lower.map((f, i) => ({ t: 5000 + i * 33, L: lower[59 - i].L })).filter(f => d1.push(f.t, f.L) != null).length;

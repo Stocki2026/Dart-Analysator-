@@ -141,8 +141,10 @@
       if (i > pk + 5 && g[i].da < 0.06 * g[pk].da) { if (g[i].a >= g[en].a - 1) en = i; break; }
     }
     // Abwurf: größte Geschwindigkeit der Hand (Definition wie in arXiv 2604.01130; Smeets 2002: 2 bis 11 ms davor)
+    // Gesucht im Mittel über einen Bildabstand nach beiden Seiten: Ein einzelnes zu spät gestempeltes Bild täuscht sonst eine Spitze vor
+    const nb = Math.max(1, Math.round(dt / step)), ruhig = i => mean(g.slice(Math.max(0, i - nb), i + nb + 1).map(x => x.v));
     let rl = fs;
-    for (let i = fs; i <= en; i++) if (g[i].v > g[rl].v) rl = i;
+    for (let i = fs, hoch = -1; i <= en; i++) { const v = ruhig(i); if (v > hoch) { hoch = v; rl = i; } }
     const faEnd = median(g.slice(en, Math.min(g.length, en + 20)).map(x => dist(x.e, x.w)));
     const pxcm = Math.max(fa0, faEnd) / (FOREARM * opt.height);
     // Zielhaltung: letzte ruhige Stelle vor dem Ausholen
