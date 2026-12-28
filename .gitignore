@@ -1,2 +1,4 @@
 node_modules/
 dist/
+starter/app.zip
+starter/*.syso

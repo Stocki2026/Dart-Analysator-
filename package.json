@@ -6,6 +6,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/synth.js && node test/entwicklung.js && node test/treffer.js && node test/personen.js",
+    "exe": "bash starter/bauen.sh",
     "dist": "electron-builder --win portable --x64 --publish never"
   },
   "author": "Dartwurf-Analysator Projekt",

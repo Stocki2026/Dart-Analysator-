@@ -1,15 +1,17 @@
 # Dartwurf-Analysator
 
-**[Programm im Browser öffnen](https://stocki2026.github.io/Dart-Analysator-/)**
+## [⬇ Dartwurf-Analysator.exe herunterladen](https://github.com/Stocki2026/Dart-Analysator-/raw/main/Dartwurf-Analysator.exe)
 
-Das Programm beobachtet deinen Dartwurf mit einer Kamera, zeigt dir deine Armbewegung und sagt dir, woran Fehler liegen können. Du brauchst nur Microsoft Edge oder Google Chrome. Es gibt keine Installation und keine Anmeldung.
+Für Windows 10 und 11, 48 MB. Herunterladen, doppelklicken, werfen. Windows warnt beim Herunterladen und beim ersten Start, weil die Datei keine gekaufte Signatur hat. Im Browser wählst du „Beibehalten“, danach „Weitere Informationen“ und „Trotzdem ausführen“.
 
-Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen Scolia-Automaten verbindest, gehen dessen Seriennummer und dein Zugangsschlüssel an Scolia. Beim ersten Start lädt die Seite etwa 55 MB für die Körpererkennung.
+Das Programm beobachtet deinen Dartwurf mit einer Kamera, zeigt dir deine Armbewegung und sagt dir, woran Fehler liegen können. Es öffnet sich in einem eigenen Fenster von Microsoft Edge, das in Windows schon enthalten ist, oder von Google Chrome. Es gibt keine Installation und keine Anmeldung.
+
+Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen Scolia-Automaten verbindest, gehen dessen Seriennummer und dein Zugangsschlüssel an Scolia.
 
 ![Startseite](bilder/start.png)
 
 ## So geht es
-1. Seite öffnen und ein Profil mit Name, Wurfarm und Körpergröße anlegen. Die Sprachausgabe stellst du unter **Einstellungen** ein.
+1. Programm starten und ein Profil mit Name, Wurfarm und Körpergröße anlegen. Die Sprachausgabe stellst du unter **Einstellungen** ein.
 2. Den Laptop seitlich neben den Wurfarm stellen, etwa 2 m entfernt und auf Schulterhöhe. Kopf, Hüfte und der ganze gestreckte Arm müssen im Bild sein. Für gutes Licht sorgen.
 3. **Kameras starten**, den Kamerazugriff erlauben und werfen. Würfe werden von selbst erkannt.
 4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
@@ -49,7 +51,7 @@ Unter **Kameras** kannst du beliebig viele hinzufügen und für jede die Positio
 Tempo und Wurfrichtung misst das Programm erst ab 100 Bildern pro Sekunde. Dafür ein Zeitlupenvideo vom Handy, von der Seite gefilmt, mit **Video öffnen** auswerten.
 
 ## Stand und Grenzen
-- Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras. **Unter Windows ist es noch nicht getestet.**
+- Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras. Die EXE lief dort in einer Windows-Nachbildung (Wine). **Auf einem echten Windows-Rechner ist sie noch nicht getestet.**
 - Die automatischen Treffer sind noch nicht mit einem echten Scolia-Automaten und nicht mit einer echten Webcam an der Scheibe geprüft.
 - Die Personenerkennung ist mit zwei Personen aus Testvideos geprüft, aber noch nicht mit mehreren Personen vor derselben Kamera. Sie kann sich irren, vor allem bei ähnlicher Statur und Kleidung.
 - Winkel sind Schätzungen aus dem Bild. Die Grenzwerte sind Startwerte.
@@ -57,6 +59,6 @@ Tempo und Wurfrichtung misst das Programm erst ab 100 Bildern pro Sekunde. Dafü
 - Die Tipps stammen aus Studien und von Trainern. Die Quellen stehen im Programm unter **Hilfe**.
 
 ## Für Entwickler
-`npm install`, `npm start` (Fenster mit Electron), `npm test`, `npm run dist` (Windows-EXE). Der Programmcode liegt in `src`.
+`npm install`, `npm start` (Fenster mit Electron), `npm test`, `npm run exe` (Windows-EXE, braucht Go und go-winres). Der Programmcode liegt in `src`, das Startprogramm in `starter`.
 
 Die Körpererkennung ist [MediaPipe](https://github.com/google-ai-edge/mediapipe) von Google, Apache-Lizenz 2.0 (`src/vendor`).
