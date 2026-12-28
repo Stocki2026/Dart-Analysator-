@@ -12,7 +12,7 @@ const VERZUG = 180, DAUER = 5000;
   for (const [id, W] of [['seite_wurfarm', 800], ['hinten', 640]]) { const k = T.kamera(id, { fps: 200, dt: 0, W, H: W * 9 / 16, versatz: id === 'hinten' ? [-.2, .15, .1] : [0, .1, 0] }); k.ph = 0; film[id] = T.filme(k, v).slice(0, 560).map(f => f.L.map(q => q.map(x => +x.toFixed(4)))); }
   await p.addInitScript(({ VERZUG, DAUER }) => {
     localStorage.setItem('cams', JSON.stringify([{ id: 'k1', dev: 'A', pos: 'seite_wurfarm' }, { id: 'k2', dev: 'B', pos: 'hinten' }]));
-    localStorage.setItem('personen', JSON.stringify([{ id: 'p', name: 'Test', arm: 'right', height: 178, aim: { x: 0, y: 103, name: 'Triple 20' }, erkennen: false }])); localStorage.setItem('person', '"p"');
+    localStorage.setItem('personen', JSON.stringify([{ id: 'p', name: 'Test', arm: 'right', height: 178, aim: { x: 0, y: 103, name: 'Triple 20' } }])); localStorage.setItem('person', '"p"');
     const md = navigator.mediaDevices; md.enumerateDevices = async () => ['A', 'B'].map(d => ({ kind: 'videoinput', deviceId: d, label: 'Kamera ' + d }));
     md.getUserMedia = async c => {
       const id = c.video.deviceId?.exact || 'A', cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; const x = cv.getContext('2d');

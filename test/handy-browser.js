@@ -1,0 +1,42 @@
+// Ganzer Ablauf im Browser mit nachgestellter Handykamera über WLAN: Bilder kommen verspätet, stoßweise, doppelt oder gar nicht.
+// Statt der echten Erkennung antwortet eine Puppe, die den Aufnahmezeitpunkt aus dem Bild liest. Aufruf: node test/handy-browser.js [seite] [ms je Bild] [stoerung 0..2] [falsch 0..1]
+const { chromium } = require(process.env.NT ? process.env.NT + '/node_modules/playwright' : 'playwright'), path = require('path'), http = require('http'), fs = require('fs');
+const MS = +(process.argv[3] || 18), ST = +(process.argv[4] || 1), FA = +(process.argv[5] || .05), DAUER = +(process.env.DAUER || 32) * 1000, TAKT = +(process.env.TAKT || 3200);
+const puppe = `let modell;const lies=b=>{const c=self.c||=new OffscreenCanvas(320,180),x=self.x||=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0,320,180);const d=x.getImageData(0,170,320,1).data;let n=0;for(let i=0;i<20;i++)n=n*2+(d[(i*16+8)*4]>128?1:0);return n};
+onmessage=e=>{const d=e.data;if(d.cmd==='init'){modell=d.model;return setTimeout(()=>postMessage({id:d.id,ok:{ort:'GPU',name:'Puppe'}}),200)}if(d.cmd!=='detect')return postMessage({id:d.id,ok:true});
+const w=d.bmp.width,h=d.bmp.height,T=lies(d.bmp),t=T%${TAKT};d.bmp.close();const ms=${MS}*(modell==='heavy'?1:.4),t0=performance.now();while(performance.now()-t0<ms);
+const e2=u=>u<=0?0:u>=1?1:u*u*(3-2*u),o=t<300?-80+90*e2(t/300):t<1950?10+12*e2((t-1500)/130):22-102*e2((t-1950)/300),th=(t<300?165-75*e2(t/300):t<1200?90:t<1500?90-32*e2((t-1200)/300):t<1630?58+107*e2((t-1500)/130):165)/57.2958,px=h/240,g=()=>(Math.random()+Math.random()-1)*1.2*px;
+const P=(x,y,v=.95)=>[(x*px+w/3+g()),(y*px+30*px+g()),v],L=Array.from({length:33},()=>P(0,60)),ua=33,fa=26,r=o/57.2958,ex=ua*Math.cos(r),ey=60-ua*Math.sin(r),a=Math.PI-r+th;
+L[12]=P(0,60);L[11]=P(4,60,.8);L[14]=P(ex,ey);const wx=ex+fa*Math.cos(a),wy=ey+fa*Math.sin(a);L[16]=P(wx,wy);L[20]=P(ex+34*Math.cos(a),ey+34*Math.sin(a));L[13]=P(6,85,.6);L[15]=P(10,105,.6);L[8]=L[7]=P(0,35);L[0]=P(8,35);L[24]=L[23]=P(-4,115);L[26]=L[25]=P(-3,155);L[28]=L[27]=P(-3,190);
+if(t>1500&&t<1630&&Math.random()<.4)L[16]=P(wx+(Math.random()-.5)*20,wy+(Math.random()-.5)*20,.3);if(Math.random()<${FA})L[16]=P(ex+9*Math.random(),ey+9*Math.random(),.5);
+postMessage({id:d.id,ok:{w,h,ms,L:Math.random()<${FA}/2?null:L.map(q=>[q[0],q[1],q[2]])}})}`;
+(async () => {
+  const src = path.join(__dirname, '../src'), art = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm' };
+  const srv = http.createServer((q, a) => { const f = path.join(src, decodeURI(q.url.split('?')[0])); fs.readFile(f, (e, d) => { a.writeHead(e ? 404 : 200, { 'content-type': art[path.extname(f)] || 'application/octet-stream' }); a.end(d); }); }).listen(0);
+  const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }), c = await b.newContext({ viewport: { width: 1360, height: 860 } }), p = await c.newPage(), fehler = [];
+  p.on('pageerror', e => fehler.push(e.message)); p.on('console', m => m.type() !== 'log' && fehler.push(m.text().slice(0, 200)));
+  await c.route('**/worker.js', r => r.fulfill({ contentType: 'text/javascript', body: puppe }));
+  await p.addInitScript(({ ST, TAKT }) => {
+    const echt = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.WLAN = { aus: false, starts: 0 };
+    navigator.mediaDevices.getUserMedia = async o => {
+      if (WLAN.weg) throw new DOMException('weg', 'NotReadableError');
+      await echt(o).then(s => s.getTracks().forEach(t => t.stop())); WLAN.starts++;
+      const k = document.createElement('canvas'); k.width = 1280; k.height = 720; const g = k.getContext('2d'), s = k.captureStream(0), tr = s.getVideoTracks()[0]; let an = 0, stau = 0; window.T0 ??= performance.now();
+      const male = z => { if (WLAN.aus) return; const t = Math.round(z - T0); g.fillStyle = '#456'; g.fillRect(0, 0, 1280, 720); g.fillStyle = '#fc8'; g.fillRect(200 + (t % TAKT) / 4, 200, 60, 60); for (let i = 0; i < 20; i++) { g.fillStyle = t >> (19 - i) & 1 ? '#fff' : '#000'; g.fillRect(i * 64, 640, 64, 80); } tr.requestFrame(); };
+      setInterval(() => { const z = performance.now(); if (Math.random() < ST * .06) return; if (Math.random() < ST * .025) stau = z + 80 + 180 * Math.random(); an = Math.max(an + 4, z + 30 + Math.random() * 25 * ST, stau); setTimeout(male, an - z, z); if (Math.random() < ST * .1) setTimeout(() => tr.requestFrame(), an - z + 12); }, 1000 / 30);
+      return s;
+    };
+  }, { ST, TAKT });
+  const seite = process.argv[2] && process.argv[2] !== '-' ? 'file://' + path.resolve(process.argv[2]) : `http://localhost:${srv.address().port}/index.html`;
+  await p.goto(seite); await p.waitForTimeout(700); await p.fill('#pName', 'Anna'); await p.click('#editDlg button[value=ok]');
+  await p.evaluate(() => { store.set('wann', { wurf: true, ziehen: false, zurueck: false }); }); await p.click('#camBtn'); await p.waitForFunction(() => S.running, null, { timeout: 20000 }); const t0 = Date.now();
+  await p.evaluate(() => { window.Z = { haenger: 0, gem: 0, an: 0 }; let l = performance.now(); setInterval(() => { const t = performance.now(); Z.haenger = Math.max(Z.haenger, t - l - 50); l = t; if (verlauf.an) Z.an++; }, 50); const w = captureLive; captureLive = (...a) => { Z.gem++; return w(...a); }; window.VON = performance.now(); });
+  const halb = DAUER / 2; await p.waitForTimeout(halb); if (process.env.BILD) await p.screenshot({ path: process.env.BILD });
+  if (process.env.AUSFALL) { await p.evaluate(() => { WLAN.aus = true; }); await p.waitForTimeout(6000); await p.evaluate(() => { WLAN.aus = false; }); await p.waitForTimeout(3000); console.log('Nach Ausfall: Kamera neu gestartet', await p.evaluate(() => [WLAN.starts, S.running, Math.round(side.fps)].join(' '))); }
+  await p.waitForTimeout(halb);
+  const r = await p.evaluate(TAKT => { const soll = []; for (let k = Math.ceil((VON - T0 + 300) / TAKT); k * TAKT + 1600 + 2600 < performance.now() - T0; k++) soll.push(T0 + k * TAKT + 1565);
+    const ist = S.throws.map(t => t.time - performance.timeOrigin), ab = soll.map(x => ist.reduce((a, y) => Math.abs(y - x) < Math.abs(a) ? y - x : a, 1e9));
+    return { soll: soll.length, da: ab.filter(x => Math.abs(x) < 700).length, zuviel: ist.filter(y => { const x = (y - T0 - 1565) / TAKT; return Math.abs(x - Math.round(x)) * TAKT > 700; }).length, gemeldet: Z.gem, voll: S.throws.filter(t => !t.luecke).length, luecken: [...new Set(S.throws.map(t => t.luecke).filter(Boolean))], ende: S.throws.map(t => Math.round(t.m.ellbogen_winkel_ende || 0)), umkehr: S.throws.map(t => Math.round(t.m.ellbogen_winkel_umkehr || 0)), ziel: S.throws.map(t => Math.round(t.m.zielwinkel || 0)), dauer: Math.round(S.dauer), haenger: Math.round(Z.haenger), modell: live.model, fps: Math.round(side.fps), mitschnitt: Mitschnitt.teile.length, text: document.querySelector('#msg,#say')?.textContent }; }, TAKT);
+  const aus = process.env.AUSFALL ? 4 : 0, ok = r.da >= r.soll - aus && r.zuviel <= 0 && !fehler.length;
+  console.log(JSON.stringify(r)); if (fehler.length) console.log('Meldungen:', [...new Set(fehler)].slice(0, 6)); console.log(ok ? 'HANDY OK' : 'HANDY FEHLER'); await b.close(); srv.close(); process.exit(ok ? 0 : 1);
+})().catch(e => { console.log('FEHLER', e.message.slice(0, 500)); process.exit(1); });

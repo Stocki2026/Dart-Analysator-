@@ -23,19 +23,24 @@
     return d > 180 ? 360 - d : d;
   }
 
+  const SPERRE = 1200, FENSTER = 450; // ms
   /* Laufende Wurferkennung auf der Seitenansicht. push() liefert den Zeitpunkt eines erkannten Wurfs oder null. */
   class ThrowDetector {
     constructor(arm) { this.setArm(arm); }
-    setArm(arm) { this.k = ARM[arm]; this.h = []; this.last = -1e9; }
+    setArm(arm) { this.k = ARM[arm]; this.h = []; this.r = []; this.last = -1e9; }
     push(t, L) {
       const k = this.k;
       if (!L || L[k.el][2] < 0.4 || L[k.wr][2] < 0.3 || L[k.sh][2] < 0.4) return null;
-      const s = L[k.sh], e = L[k.el], w = L[k.wr];
+      this.r.push({ t, s: L[k.sh], e: L[k.el], w: L[k.wr] }); if (this.r.length > 3) this.r.shift();
+      if (this.r.length < 3) return null;
+      // Mittlerer von drei Werten: Ein einzelnes falsch erkanntes Bild löst sonst einen Wurf aus und sperrt den echten
+      const [a, m, b] = this.r, mitte = n => [0, 1].map(i => median([a[n][i], m[n][i], b[n][i]])), s = mitte('s'), e = mitte('e'), w = mitte('w');
+      t = m.t;
       const cur = { t, s, e, w, a: jointAngle(s, e, w), ua: dist(s, e), fa: dist(e, w) };
       this.h.push(cur);
       while (this.h.length && t - this.h[0].t > 1500) this.h.shift();
-      if (t - this.last < 1200) return null;
-      const win = this.h.filter(x => t - x.t <= 450);
+      if (t - this.last < SPERRE) return null;
+      const win = this.h.filter(x => t - x.t <= FENSTER);
       let lo = win[0];
       for (const x of win) if (x.a < lo.a) lo = x;
       const len = Math.max(median(this.h.map(x => x.fa)), median(this.h.map(x => x.ua)) * 0.7);
@@ -52,7 +57,7 @@
   }
 
   /* Örtliche quadratische Regression: glättet ohne Zeitversatz und verträgt ungleiche Bildabstände. */
-  function smoother(ts, vs, half) {
+  function smoother(ts, vs, half, gewicht) {
     return function (t) {
       let S0 = 0, S1 = 0, S2 = 0, S3 = 0, S4 = 0, T0 = 0, T1 = 0, T2 = 0, n = 0, h = half;
       for (let tries = 0; tries < 6; tries++, h *= 1.5) {
@@ -60,14 +65,14 @@
         for (let i = 0; i < ts.length; i++) {
           const u = (ts[i] - t) / h, au = Math.abs(u);
           if (au >= 1) continue;
-          const w = (1 - au ** 3) ** 3, v = vs[i];
+          const w = (1 - au ** 3) ** 3 * (gewicht ? gewicht[i] : 1), v = vs[i];
           S0 += w; S1 += w * u; S2 += w * u * u; S3 += w * u ** 3; S4 += w * u ** 4;
           T0 += w * v; T1 += w * u * v; T2 += w * u * u * v; n++;
         }
         if (n >= 4) break;
       }
       const D = S0 * (S2 * S4 - S3 * S3) - S1 * (S1 * S4 - S3 * S2) + S2 * (S1 * S3 - S2 * S2);
-      if (n < 3 || Math.abs(D) < 1e-9) return [S0 ? T0 / S0 : NaN, 0];
+      if (n < 3 || Math.abs(D) < 1e-12 * (gewicht ? 1 : 1e3)) return [S0 ? T0 / S0 : NaN, 0];
       const a = (T0 * (S2 * S4 - S3 * S3) - S1 * (T1 * S4 - S3 * T2) + S2 * (T1 * S3 - S2 * T2)) / D;
       const b = (S0 * (T1 * S4 - T2 * S3) - T0 * (S1 * S4 - S3 * S2) + S2 * (S1 * T2 - T1 * S2)) / D;
       return [a, b / h]; // Wert und Steigung je ms
@@ -86,12 +91,13 @@
   function tracks(frames, ids, tol) {
     const ts = frames.map(f => f.t);
     const dts = ts.slice(1).map((t, i) => t - ts[i]);
-    const dt = Math.min(...[median(dts), quantile(dts, 0.25)]);
-    const half = Math.max(22, 2.3 * dt);
+    const dt = Math.min(...[median(dts), quantile(dts, 0.25)]), unruhig = quantile(dts, 0.8) > 1.5 * median(dts) || quantile(dts, 0.2) < 0.7 * median(dts);
+    const half = Math.max(22, 2.3 * (unruhig ? median(dts) * 1.15 : dt)); // ungleiche Bildabstände (WLAN-Kamera) brauchen etwas mehr Glättung
     const out = {};
     for (const [n, i] of Object.entries(ids)) {
-      const x = smoother(ts, clean(ts, frames.map(f => f.L[i][0]), tol), half);
-      const y = smoother(ts, clean(ts, frames.map(f => f.L[i][1]), tol), half);
+      const g = frames.map(f => Math.max(0.1, Math.min(1, f.L[i][2] / 0.6)) ** 2); // unsichere Punkte (verwischte Hand) zählen weniger
+      const x = smoother(ts, clean(ts, frames.map(f => f.L[i][0]), tol), half, g);
+      const y = smoother(ts, clean(ts, frames.map(f => f.L[i][1]), tol), half, g);
       out[n] = t => { const a = x(t), b = y(t); return { p: [a[0], b[0]], v: [a[1], b[1]] }; };
     }
     return { at: out, dt };
@@ -107,12 +113,12 @@
   function analyzeSide(frames, opt) {
     const k = ARM[opt.arm];
     frames = frames.filter(f => f.L && f.L[k.wr][2] > 0.2 && f.L[k.el][2] > 0.3).sort((a, b) => a.t - b.t);
-    if (frames.length < 10) return { error: 'Der Arm war in zu wenigen Bildern zu sehen.' };
+    if (frames.length < (opt.locker ? 6 : 10)) return { error: 'Der Arm war in zu wenigen Bildern zu sehen.' };
     // Bilder verwerfen, in denen der Arm offensichtlich falsch erkannt wurde
     const uaM = median(frames.map(f => dist(f.L[k.sh], f.L[k.el]))), faM = median(frames.map(f => dist(f.L[k.el], f.L[k.wr])));
-    const all = frames.length, fits = (x, m) => x > 0.5 * m && x < 1.6 * m;
+    const all = frames.length, [f0, f1] = opt.locker ? [0.3, 2.2] : [0.5, 1.6], fits = (x, m) => x > f0 * m && x < f1 * m;
     frames = frames.filter(f => fits(dist(f.L[k.sh], f.L[k.el]), uaM) && fits(dist(f.L[k.el], f.L[k.wr]), faM));
-    if (frames.length < 10 || frames.length < 0.6 * all) return { error: 'Der Arm wurde nicht sicher erkannt.' };
+    if (frames.length < (opt.locker ? 6 : 10) || (!opt.locker && frames.length < 0.6 * all)) return { error: 'Der Arm wurde nicht sicher erkannt.' };
     const rough = faM;
     const { at, dt } = tracks(frames, { sh: k.sh, el: k.el, wr: k.wr, idx: k.idx, ear: k.ear, hip: k.hip }, rough * 0.35);
     const T0 = frames[0].t, T1 = frames[frames.length - 1].t, step = 4;
@@ -127,7 +133,7 @@
     let pk = -1;
     const near = opt.trigger != null ? x => x.t > opt.trigger - 500 && x.t < opt.trigger + 250 : () => true;
     g.forEach((x, i) => { if (near(x) && (pk < 0 || x.da > g[pk].da)) pk = i; });
-    if (pk < 0 || g[pk].da < 150) return { error: 'Keine schnelle Wurfbewegung gefunden.' };
+    if (pk < 0 || g[pk].da < (opt.locker ? 60 : 150)) return { error: 'Keine schnelle Wurfbewegung gefunden.' };
     let bk = pk;
     for (let i = pk; i >= 0 && g[pk].t - g[i].t <= 450; i--) if (g[i].a < g[bk].a) bk = i;
     // Kurzes Verharren am Umkehrpunkt: Vorwärtsbewegung beginnt beim letzten Bild nahe am Minimum
@@ -149,15 +155,17 @@
     const pxcm = Math.max(fa0, faEnd) / (FOREARM * opt.height);
     // Zielhaltung: letzte ruhige Stelle vor dem Ausholen
     const slow = 22 * pxcm / 1000;
+    // Kommt der Arm gerade erst hoch, gehört das noch nicht zum Zielen
+    const oben = i => dist(g[i].e, g[bk].e) < 0.45 * Math.max(fa0, faEnd) && dist(g[i].s, g[bk].s) < 0.45 * Math.max(fa0, faEnd);
     let ai = -1, top = 0;
-    for (let i = bk; i >= 0 && g[bk].t - g[i].t < 900; i--) if (g[i].w[1] < g[i].e[1] && g[i].a < 150) top = Math.max(top, g[i].a);
+    for (let i = bk; i >= 0 && g[bk].t - g[i].t < 900; i--) if (oben(i) && g[i].w[1] < g[i].e[1] && g[i].a < 150) top = Math.max(top, g[i].a);
     const lift = Math.max(5, 0.7 * (top - g[bk].a)); // nicht den Umkehrpunkt für die Zielhaltung halten
     for (let i = bk; i >= 0 && g[bk].t - g[i].t < 2200; i--)
-      if (g[i].v < slow && g[i].a - g[bk].a > lift && g[i].w[1] < g[i].e[1]) { ai = i; break; }
+      if (oben(i) && g[i].v < slow && g[i].a - g[bk].a > lift && g[i].w[1] < g[i].e[1]) { ai = i; break; }
     let calm = ai >= 0;
     if (!calm) {
       ai = bk;
-      for (let i = bk; i >= 0 && g[bk].t - g[i].t < 900; i--) if (g[i].w[1] < g[i].e[1] && g[i].a > g[ai].a && g[i].a < 150) ai = i;
+      for (let i = bk; i >= 0 && g[bk].t - g[i].t < 900; i--) if (oben(i) && g[i].w[1] < g[i].e[1] && g[i].a > g[ai].a && g[i].a < 150) ai = i;
     }
     const tA = g[ai].t, a0 = Math.max(T0, tA - (calm ? 200 : 20));
     const aim = { sh: med2(at.sh, a0, tA), el: med2(at.el, a0, tA), wr: med2(at.wr, a0, tA), ear: med2(at.ear, a0, tA), hip: med2(at.hip, a0, tA) };
@@ -213,20 +221,55 @@
       ellbogen_unruhe: pct(elBackMax)
     };
     m.ausholweg = m.zielwinkel - m.ellbogen_winkel_umkehr;
-    if (m.vorschwungzeit < 35 || m.ellbogen_winkel_umkehr < 15 || m.ellbogen_winkel_ende < 110 || m.schulter_bewegung > 60 ||
-      Math.max(Math.abs(m.ellbogen_hub_ausholen), Math.abs(m.ellbogen_hub_vorschwung)) > 80 || Math.abs(m.rumpf_vorschub) > 60) return { error: 'Der Arm wurde nicht sicher erkannt.' };
+    // Unmögliche Werte: streng ablehnen, locker nur die betroffenen Messwerte weglassen
+    const weg = [], fehlt = (...n) => { for (const x of n) if (m[x] != null) { m[x] = null; weg.push(x); } };
+    if (m.vorschwungzeit < 35) fehlt('vorschwungzeit', 'hand_tempo', 'hand_richtung', 'beschleunigung_einbrueche');
+    if (m.ellbogen_winkel_umkehr < 15) fehlt('ellbogen_winkel_umkehr', 'ausholweg');
+    if (m.ellbogen_winkel_ende < 110) fehlt('ellbogen_winkel_ende', 'handgelenk_winkel_ende', 'nachschwung_haltezeit');
+    if (Math.abs(m.ellbogen_hub_vorschwung) > 80) fehlt('ellbogen_hub_vorschwung');
+    if (m.schulter_bewegung > 60 || Math.abs(m.ellbogen_hub_ausholen) > 80 || Math.abs(m.rumpf_vorschub) > 60)
+      fehlt('zielwinkel', 'ausholweg', 'ellbogen_hub_ausholen', 'oberarm_winkel_zielen', 'schulter_bewegung', 'kopf_bewegung', 'rumpf_vorschub', 'ellbogen_unruhe', 'zielzeit', 'ausholzeit');
+    if (weg.length && !opt.locker) return { error: 'Der Arm wurde nicht sicher erkannt.', weg };
     const warn = [];
     if (skew > 0.18) warn.push('Die Kamera steht nicht genau seitlich zum Wurfarm. Der Unterarm wirkt im Bild unterschiedlich lang.');
     if (pxcm < 1.1) warn.push('Du bist im Bild sehr klein. Stell die Kamera näher heran.');
     if (vis < 0.6) warn.push('Der Arm ist schlecht zu erkennen. Mehr Licht und ein ruhiger Hintergrund helfen.');
     if (!calm) warn.push('Vor dem Wurf war keine ruhige Zielhaltung zu sehen. Die Werte dazu sind ungenauer.');
     if (m.vorschwungzeit > 330) warn.push('Die Wurfbewegung wirkt sehr langsam. Falls das eine Zeitlupe ist, stell die Verlangsamung beim Öffnen ein.');
-    const quality = (skew > 0.18 || pxcm < 1.1 || vis < 0.6) ? 'niedrig' : (fps < 50 || skew > 0.1 || pxcm < 2 || !calm) ? 'mittel' : 'hoch';
+    const quality = opt.locker ? 'niedrig' : (skew > 0.18 || pxcm < 1.1 || vis < 0.6) ? 'niedrig' : (fps < 50 || skew > 0.1 || pxcm < 2 || !calm) ? 'mittel' : 'hoch';
     return {
-      m, fps, quality, warn, dir, pxcm, calm,
+      m, fps, quality, warn, dir, pxcm, calm, luecke: opt.locker ? (weg.length ? 'Einige Messwerte fehlen, weil der Arm nicht durchgehend sicher zu sehen war.' : 'Der Arm war nicht durchgehend sicher zu sehen, die Werte sind ungenauer.') : null,
       t: { aim: tA, back: tB, forward: tF, release: tR, end: tE },
       pose: { aim, back: { sh: shB, el: elB, wr: P('wr', tB) }, release: { sh: shR, el: rel, wr: P('wr', tR) }, end: { sh: P('sh', tE), el: P('el', tE), wr: P('wr', tE) } }
     };
+  }
+
+  /* Wertet einen gemeldeten Wurf immer aus. Reicht das Bild nicht für alle Messwerte, fehlen nur die unsicheren, und luecke nennt den Grund.
+     error gibt es nur, wenn der Arm in keinem einzigen Bild zu sehen war. */
+  function analyzeWurf(frames, opt) {
+    const r = analyzeSide(frames, opt); if (!r.error || opt.trigger == null) return r;
+    const nah = frames.filter(f => f.t > opt.trigger - 1300 && f.t < opt.trigger + 700); // davor lief der Arm oft anders durchs Bild
+    let x = analyzeSide(nah, opt); if (!x.error) return x;
+    x = analyzeSide(nah, { ...opt, locker: true }); if (!x.error) return { ...x, grund: r.error };
+    return ohneWerte(frames, opt, r.error);
+  }
+  /* Letzte Stufe: nur Zeitpunkte für Bild und Verlauf, keine Messwerte */
+  function ohneWerte(frames, opt, grund) {
+    const k = ARM[opt.arm], T = opt.trigger, l = frames.filter(f => f.L && f.L[k.el][2] > 0.1 && f.L[k.sh][2] > 0.1).sort((a, b) => a.t - b.t);
+    if (!l.length) return { error: 'Der Arm war in keinem Bild zu sehen.' };
+    const nah = l.filter(f => f.t >= T - 450 && f.t <= T), w = f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr]), b = nah.length ? nah.reduce((a, f) => w(f) < w(a) ? f : a) : null;
+    const back = b ? b.t : T - 180, t = { aim: back - 450, back, forward: back, release: Math.max(back + 40, Math.min(T, back + 100)), end: Math.max(T, back + 120) + 60 };
+    const P = z => { const L = l.reduce((a, f) => Math.abs(f.t - z) < Math.abs(a.t - z) ? f : a).L; return { sh: L[k.sh].slice(0, 2), el: L[k.el].slice(0, 2), wr: L[k.wr].slice(0, 2), ear: L[k.ear].slice(0, 2), hip: L[k.hip].slice(0, 2) }; };
+    const pose = { aim: P(t.aim), back: P(t.back), release: P(t.release), end: P(t.end) }, d = frames.slice(1).map((f, i) => f.t - frames[i].t).filter(x => x > 0);
+    return { m: {}, fps: d.length ? 1000 / median(d) : 0, quality: 'niedrig', warn: [], dir: Math.sign(pose.end.wr[0] - pose.back.wr[0]) || 1, pxcm: Math.max(1, dist(pose.end.el, pose.end.wr)) / (FOREARM * opt.height), calm: false,
+      luecke: 'Zu diesem Wurf gibt es keine Messwerte, weil der Arm im schnellen Teil nicht zu sehen war.', grund, t, pose };
+  }
+  /* WLAN-Kameras liefern Bilder stockend: erst eine Pause, dann mehrere auf einmal. Bilder können nur zu spät kommen, nie zu früh.
+     Deshalb rücken gestaute Bilder nach vorn, bis der übliche Abstand wieder passt. Liefert eine Umrechnung alter in neue Zeit. */
+  function zeitkarte(ts) {
+    const d = ts.slice(1).map((t, i) => t - ts[i]); if (d.length < 8) return t => t;
+    const P = median(d), n = [...ts]; for (let i = n.length - 2; i >= 0; i--) n[i] = Math.min(n[i], n[i + 1] - 0.8 * P);
+    return t => { let i = 0; while (i < ts.length && ts[i] < t) i++; if (i >= ts.length) return t + n[n.length - 1] - ts[ts.length - 1]; if (ts[i] === t || !i) return n[i] + t - ts[i]; return n[i - 1] + (n[i] - n[i - 1]) * (t - ts[i - 1]) / (ts[i] - ts[i - 1]); };
   }
 
   /* Zweite Ansicht von vorn oder hinten. Phasen kommen aus der Seitenansicht. */
@@ -256,6 +299,6 @@
     };
   }
 
-  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeFront, jointAngle, median, mean, sd, FOREARM };
+  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeWurf, zeitkarte, analyzeFront, jointAngle, median, mean, sd, FOREARM };
   if (typeof module !== 'undefined') module.exports = api; else root.Analysis = api;
 })(typeof self !== 'undefined' ? self : this);

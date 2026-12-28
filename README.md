@@ -20,7 +20,7 @@ Kamerabilder, Videos und Messwerte bleiben auf deinem Gerät. Nur wenn du einen 
 4. Auf der gezeichneten Scheibe anklicken, wo der Dart steckt, oder die Treffer automatisch eintragen lassen.
 
 ## Nach dem Wurf
-Du siehst sofort deine Armbewegung mit Verlauf, etwa 5 Sekunden lang. Die Dauer stellst du unter **Einstellungen** ein. Das Programm verfolgt den ganzen Körper mit beiden Armen. Die genaue Auswertung läuft nebenher, du kannst gleich weiterwerfen. Gehst du zur Scheibe, um die Pfeile zu ziehen, laufen alle Würfe der Aufnahme noch einmal nacheinander. Wann und wie lange, stellst du unter „Einstellungen“ ein.
+Du siehst sofort deine Armbewegung mit Verlauf, etwa 5 Sekunden lang. Die Dauer stellst du unter **Einstellungen** ein. Das Programm verfolgt den ganzen Körper mit beiden Armen. Jeder erkannte Wurf wird eingetragen, auch wenn der Arm kurz schlecht zu sehen war. Dann fehlen nur einzelne Messwerte, und das Programm sagt es dir. Es rechnet immer nur am aktuellen Wurf. Gehst du zur Scheibe, um die Pfeile zu ziehen, laufen alle Würfe der Aufnahme noch einmal nacheinander. Wann und wie lange, stellst du unter „Einstellungen“ ein.
 
 ## Tagesanalyse
 Tipps bekommst du nur, wenn du die **Tagesanalyse** öffnest. Ab 9 Würfen und 20 Treffern vergleicht sie dich mit deinen eigenen besten Würfen, ab 30 Treffern prüft sie, welche Abweichung mit deinen Fehlwürfen zusammenhängt.
@@ -28,9 +28,10 @@ Tipps bekommst du nur, wenn du die **Tagesanalyse** öffnest. Ab 9 Würfen und 2
 ![Tagesanalyse mit Beispielwerten](bilder/tag.png)
 
 ## Mehrere Personen
-Unter **Personen** legst du für alle, die mitwerfen, ein Profil an. Jede Person hat eigene Würfe, Ziele und Auswertungen. Beim Einlernen wirft sie drei Darts. Danach ordnet das Programm neue Würfe selbst zu, und wenn es unsicher ist, fragt es nach. Eine falsche Zuordnung lässt sich beim Wurf ändern.
+Unter **Personen** legst du für alle, die mitwerfen, ein Profil an. Oben wählst du aus, wer gerade wirft. Jede Person hat eigene Würfe, Ziele und Auswertungen. Eine falsche Zuordnung lässt sich beim Wurf ändern.
 
-Dafür speichert es Körpermaße, Wurfstil und die Farben von Haaren und Kleidung, aber keine Fotos. Das geschieht nur mit Einverständnis der Person. Die Daten bleiben auf dem Gerät, stehen in keinem Export und werden gelöscht, wenn du den Haken im Profil entfernst.
+## Mitschnitt
+Während die Kameras laufen, speichert das Programm das Bild der Seitenkamera ohne Ton auf deinem Laptop, höchstens 5 GB. Unter **Mitschnitte** siehst du die Aufnahmen an, löschst sie oder schaltest das Mitschneiden ab. Sag allen Bescheid, die im Bild zu sehen sind.
 
 ## Treffer automatisch eintragen
 Unter **Treffer** wählst du, woher die Treffer kommen. Korrigieren von Hand geht immer.
@@ -48,16 +49,15 @@ Unter **Treffer** wählst du, woher die Treffer kommen. Korrigieren von Hand geh
 ![Fortschritt mit Beispielwerten](bilder/fortschritt.png)
 
 ## Mehr Kameras und Handy-Zeitlupe
-Unter **Kameras** kannst du beliebig viele hinzufügen und für jede die Position wählen. Die Seitenkamera ist Pflicht. Eine zweite hinter dir zeigt, ob der Ellbogen zur Seite ausweicht.
+Unter **Kameras** kannst du beliebig viele hinzufügen und für jede die Position wählen. Die Seitenkamera ist Pflicht, das kann auch ein Handy sein, das als Webcam verbunden ist. Bricht seine Verbindung ab, verbindet sich das Programm von selbst neu. Eine zweite hinter dir zeigt, ob der Ellbogen zur Seite ausweicht.
 
 ![Kameras und Positionen](bilder/kameras.png)
 
 Tempo und Wurfrichtung misst das Programm erst ab 100 Bildern pro Sekunde. Dafür ein Zeitlupenvideo vom Handy, von der Seite gefilmt, mit **Video öffnen** auswerten.
 
 ## Stand und Grenzen
-- Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras. Die EXE lief dort in einer Windows-Nachbildung (Wine). **Auf einem echten Windows-Rechner ist sie noch nicht getestet.**
+- Geprüft mit Google Chrome unter Linux, mit echten Dartvideos und simulierten Kameras, auch mit einer nachgestellten Handykamera, die über WLAN stockt. Die EXE lief dort in einer Windows-Nachbildung (Wine). **Auf einem echten Windows-Rechner ist sie noch nicht getestet.**
 - Die automatischen Treffer sind noch nicht mit einem echten Scolia-Automaten und nicht mit einer echten Webcam an der Scheibe oder vor dem Scolia-Bildschirm geprüft.
-- Die Personenerkennung ist mit zwei Personen aus Testvideos geprüft, aber noch nicht mit mehreren Personen vor derselben Kamera. Sie kann sich irren, vor allem bei ähnlicher Statur und Kleidung.
 - Der Abgleich mehrerer Kameras ist nur mit künstlichen Daten geprüft.
 - Winkel sind Schätzungen aus dem Bild. Die Grenzwerte sind Startwerte.
 - Den genauen Moment des Loslassens und den Griffdruck misst das Programm nicht.

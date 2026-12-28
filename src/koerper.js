@@ -28,15 +28,9 @@
       for (const i of Object.values(P[seite])) punkt(g, L[i], farbe, (w + 2) * k);
     }
   }
-  /* Weiche Linie durch die Punkte, mit ausblenden = true wird sie nach hinten durchsichtig */
-  function weg(g, l, farbe, breite, ausblenden) {
-    if (l.length < 2) return;
-    g.strokeStyle = farbe; g.lineWidth = breite; g.lineCap = g.lineJoin = 'round';
-    if (!ausblenden) {
-      g.beginPath(); g.moveTo(l[0][0], l[0][1]);
-      for (let i = 1; i < l.length - 1; i++) { const m = mitte(l[i], l[i + 1]); g.quadraticCurveTo(l[i][0], l[i][1], m[0], m[1]); }
-      const e = l[l.length - 1]; g.lineTo(e[0], e[1]); return g.stroke();
-    }
+  /* Linie, die nach hinten durchsichtig wird */
+  function schweif(g, l, farbe, breite) {
+    g.strokeStyle = farbe; g.lineWidth = breite; g.lineCap = 'round';
     for (let i = 1; i < l.length; i++) { g.globalAlpha = i / l.length; g.beginPath(); g.moveTo(l[i - 1][0], l[i - 1][1]); g.lineTo(l[i][0], l[i][1]); g.stroke(); }
     g.globalAlpha = 1;
   }
@@ -47,12 +41,68 @@
     if (b.t - a.t > 250) return t - a.t < 120 ? a.L : b.t - t < 120 ? b.L : null;
     const u = (t - a.t) / (b.t - a.t || 1); return a.L.map((p, j) => p.map((x, n) => x + (b.L[j][n] - x) * u));
   }
-  const winkel = (L, q) => { const s = L[q.sh], e = L[q.el], w = L[q.wr], d = Math.abs(Math.atan2(s[1] - e[1], s[0] - e[0]) - Math.atan2(w[1] - e[1], w[0] - e[0])) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
-  /* Zeitpunkte des Wurfs, solange die genaue Auswertung noch läuft: Umkehrpunkt ist der kleinste Ellbogenwinkel vor der Meldung */
-  function grob(posen, t, arm) {
-    let back = t - 200, min = 999;
-    for (const p of posen) if (p.t >= t - 450 && p.t <= t) { const w = winkel(p.L, P[arm]); if (w < min) { min = w; back = p.t; } }
-    return { aim: back - 450, back, end: t + 80 };
+  /* Lückenlose Bahn eines Arms aus den erkannten Haltungen. An jedem Bild mit guter Erkennung liegt sie genau auf dem erkannten Arm.
+     Ausreißer und vertauschte Arme werden aussortiert, dazwischen dreht sich der Arm um Schulter und Ellbogen weiter, so bleibt der Weg der Hand
+     auch bei wenigen Bildern ein Bogen. pos(t) liefert { sh, el, wr, ha, sicher } oder null, ha ist die Mitte der Hand. */
+  const FINGER = { left: [17, 19, 21], right: [18, 20, 22] }, LUECKE = 400;
+  const abst = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), med = l => l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : NaN;
+  function bahn(posen, arm) {
+    const nimm = (L, s) => { const q = P[s]; return { sh: L[q.sh], el: L[q.el], wr: L[q.wr], fi: FINGER[s].map(i => L[i]), v: Math.min(L[q.el][2] / 0.3, L[q.wr][2] / 0.15) }; };
+    const alle = posen.filter(p => p.L).map(p => ({ t: p.t, a: nimm(p.L, arm), b: nimm(p.L, andere(arm)) })), gut = alle.filter(x => x.a.v >= 1.5), basis = gut.length > 4 ? gut : alle;
+    const lo = med(basis.map(x => abst(x.a.sh, x.a.el))), lu = med(basis.map(x => abst(x.a.el, x.a.wr)));
+    if (!(lu > 0 && lo > 0)) return { pos: () => null, punkte: [] };
+    const passt = x => x.v >= 1 && abst(x.sh, x.el) < 1.6 * lo && abst(x.el, x.wr) > 0.4 * lu && abst(x.el, x.wr) < 1.6 * lu;
+    let l = [], vor = null, vorB = null; // letzte Lage von Wurfarm und anderem Arm
+    for (const x of alle) {
+      // Mehr als etwa 30 Unterarmlängen je Sekunde schafft keine Hand. Eine Länge Spielraum, weil Bilder über WLAN gestaut ankommen
+      const weit = y => vor && x.t - vor.t < 200 ? abst(y.wr, vor.wr) / (lu + 0.03 * lu * (x.t - vor.t)) : 0; let y = passt(x.a) ? x.a : null, tausch = false;
+      // Vertauscht sind sie nur, wenn beide an der Stelle des jeweils anderen liegen
+      if (y && vor && vorB && x.t - vor.t < 200 && passt(x.b) && abst(x.b.wr, vor.wr) + abst(y.wr, vorB) < 0.5 * (abst(y.wr, vor.wr) + abst(x.b.wr, vorB))) { y = x.b; tausch = true; }
+      if (!y || weit(y) > 1) continue;
+      const zweiter = tausch ? x.a : x.b; if (passt(zweiter)) vorB = zweiter.wr;
+      const fi = y.fi.filter(f => f[2] > 0.2 && abst(f, y.wr) < 0.7 * lu && abst(f, y.wr) > 0.02 * lu), n = fi.length + 1;
+      const ha = fi.length ? [0, 1].map(i => (y.wr[i] + fi.reduce((a, f) => a + f[i], 0)) / n) : [0, 1].map(i => y.wr[i] + 0.2 * (y.wr[i] - y.el[i]));
+      l.push(vor = { t: x.t, sh: y.sh, el: y.el, wr: y.wr, ha, tausch });
+    }
+    // Einzelne Zacken: Bild weicht stark ab, die Nachbarn sind sich aber einig
+    l = l.filter((x, i) => { const a = l[i - 1], b = l[i + 1]; return !a || !b || b.t - a.t > 150 || abst(a.wr, b.wr) > 0.5 * lu || abst(x.wr, mitte([...a.wr.slice(0, 2), 1], [...b.wr.slice(0, 2), 1])) < 0.5 * lu + abst(a.wr, b.wr); });
+    // Zerlegt in Drehungen und Längen, Drehungen ohne Sprung bei 360 Grad
+    const teile = l.map(x => { const w = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]); return [x.sh[0], x.sh[1], w(x.sh, x.el), abst(x.sh, x.el), w(x.el, x.wr), abst(x.el, x.wr), w(x.wr, x.ha), abst(x.wr, x.ha)]; });
+    for (let i = 1; i < teile.length; i++) for (const k of [2, 4, 6]) teile[i][k] -= 2 * Math.PI * Math.round((teile[i][k] - teile[i - 1][k]) / (2 * Math.PI));
+    const takt = med(l.slice(1).map((x, i) => x.t - l[i].t)), zurueck = w => { const el = [w[0] + w[3] * Math.cos(w[2]), w[1] + w[3] * Math.sin(w[2])], wr = [el[0] + w[5] * Math.cos(w[4]), el[1] + w[5] * Math.sin(w[4])]; return { sh: [w[0], w[1]], el, wr, ha: [wr[0] + w[7] * Math.cos(w[6]), wr[1] + w[7] * Math.sin(w[6])] }; };
+    const steig = (i, k) => { const a = Math.max(0, i - 1), b = Math.min(l.length - 1, i + 1); if (b - a < 2) return b > a ? (teile[b][k] - teile[a][k]) / (l[b].t - l[a].t) : 0; const u = (teile[i][k] - teile[a][k]) / (l[i].t - l[a].t), v = (teile[b][k] - teile[i][k]) / (l[b].t - l[i].t); return u * v <= 0 ? 0 : 2 * u * v / (u + v); }; // ohne Überschwingen
+    const pos = t => {
+      let i = 0; while (i < l.length && l[i].t < t) i++;
+      if (i < l.length && l[i].t === t) return { ...l[i], sicher: true };
+      const a = l[i - 1], b = l[i]; if (!a || !b) { const e = a || b; return e && Math.abs(e.t - t) < 40 ? { ...e, sicher: true } : null; }
+      const d = b.t - a.t, u = (t - a.t) / d; if (d > LUECKE) return null;
+      const h = [2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2];
+      return { ...zurueck(teile[i].map((_, k) => h[0] * teile[i - 1][k] + h[1] * d * steig(i - 1, k) + h[2] * teile[i][k] + h[3] * d * steig(i, k))), sicher: d < Math.max(2.6 * takt, 45) };
+    };
+    return { pos, punkte: l };
+  }
+  /* Weg von Hand oder Ellbogen zwischen zwei Zeitpunkten. Jeder erkannte Punkt ist dabei, dazwischen mindestens sechs weitere:
+     Über WLAN gestaute Bilder liegen oft nur 2 ms auseinander, obwohl die Hand weit gekommen ist. */
+  function strecke(b, was, von, bis, schritt = 4) {
+    const l = [], z = [von, ...b.punkte.map(p => p.t).filter(t => t > von && t < bis), bis];
+    for (let i = 1; i < z.length; i++) { const n = Math.max(6, Math.ceil((z[i] - z[i - 1]) / schritt)); for (let k = 0; k < n; k++) { const p = b.pos(z[i - 1] + (z[i] - z[i - 1]) * k / n); if (p) l.push(p[was]); } }
+    const e = b.pos(bis); if (e) l.push(e[was]); return l;
+  }
+  function linie(g, l, farbe, breite) { if (l.length < 2) return; g.strokeStyle = farbe; g.lineWidth = breite; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(l[0][0], l[0][1]); for (const p of l) g.lineTo(p[0], p[1]); g.stroke(); }
+  function verlaufslinien(g, b, von, bis, k) { for (const [was, f, w] of [['el', FARBE.ellbogen, 4], ['ha', FARBE.hand, 5]]) { const l = strecke(b, was, von, bis); linie(g, l, '#000a', (w + 3) * k); linie(g, l, f, w * k); } }
+  /* Haltung mit dem geprüften Wurfarm aus der Bahn */
+  function mitArm(L, p, arm, getauscht) {
+    if (!L || !p) return L; const q = P[arm], M = L.slice(), o = P[andere(arm)];
+    if (getauscht) { for (const k of ['sh', 'el', 'wr']) M[o[k]] = L[q[k]]; M[FINGER[andere(arm)][1]] = L[FINGER[arm][1]]; }
+    const v = p.sicher ? 1 : 0.4; for (const [i, x] of [[q.sh, p.sh], [q.el, p.el], [q.wr, p.wr], [FINGER[arm][1], p.ha]]) M[i] = [x[0], x[1], v]; return M;
+  }
+  const winkel = p => { const { sh: s, el: e, wr: w } = p, d = Math.abs(Math.atan2(s[1] - e[1], s[0] - e[0]) - Math.atan2(w[1] - e[1], w[0] - e[0])) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
+  /* Zeitpunkte des Wurfs ohne Auswertung: Umkehrpunkt ist der kleinste Ellbogenwinkel vor der Meldung, Ende der größte kurz danach */
+  function grob(b, t) {
+    let back = t - 200, end = t + 80, min = 999, max = 0;
+    for (let x = t - 450; x <= t; x += 8) { const p = b.pos(x); if (p && winkel(p) < min) { min = winkel(p); back = x; } }
+    for (let x = t; x <= t + 250; x += 8) { const p = b.pos(x); if (p && winkel(p) > max + 1) { max = winkel(p); end = x; } }
+    return { aim: back - 450, back, end };
   }
   /* Ablauf der Anzeige: Ausholen zügig, Vorschwung in starker Zeitlupe, am Ende bleibt der ganze Verlauf stehen.
      u läuft von 0 bis 1 über die eingestellte Dauer. */
@@ -73,7 +123,7 @@
     wurf(id, t, L) {
       const o = Runde.stelle(L); if (o && this.weit(o) && t - this.t < 60000) return; // Armbewegung an der Scheibe, kein Wurf
       if (this.gegangen) this.leere();
-      this.ids = [...this.ids, id].slice(-3); this.ort = o || this.ort; this.t = t; this.fort = this.da = null;
+      this.ids = [...this.ids, id].slice(-6); this.ort = o || this.ort; this.t = t; this.fort = this.da = null;
     }
     verwerfe(id) { this.ids = this.ids.filter(x => x !== id); }
     push(t, L) {
@@ -96,16 +146,16 @@
     leere() { this.posen = []; this.stop(); }
     /* Kurze Spur beider Hände im laufenden Bild */
     spur(wurfarm, k) {
-      const l = this.posen, n = l.length && l[l.length - 1].t;
-      for (const [s, f] of [[andere(wurfarm), FARBE.arm], [wurfarm, FARBE.hand]]) weg(this.g, l.filter(p => n - p.t < 700 && p.L[P[s].wr][2] > 0.4).map(p => p.L[P[s].wr]), f, 4 * k, true);
+      const l = this.posen; if (!l.length) return; const n = l[l.length - 1].t, nah = l.filter(p => n - p.t < 900);
+      for (const [s, f] of [[andere(wurfarm), FARBE.arm], [wurfarm, FARBE.hand]]) schweif(this.g, strecke(bahn(nah, s), 'ha', n - 700, n, 8), f, 4 * k);
     }
-    start(id, bilder, t, arm) {
-      this.lauf = null;
-      const posen = this.posen.filter(p => p.t > t - 2000 && p.t < t + 900);
-      this.zeige({ id, bilder, posen, arm, T: grob(posen, t, arm) });
+    /* Anzeige direkt nach dem Wurf. fein: genaue Haltungen der Auswertung. Kommen sie nicht rechtzeitig, zählen die laufend erkannten. */
+    start(id, bilder, t, arm, fein) {
+      this.lauf = null; const posen = fein || this.posen.filter(p => p.t > t - 2000 && p.t < t + 900);
+      return this.zeige({ id, bilder: fein || bilder, posen, arm, T: grob(bahn(posen, arm), t) });
     }
-    /* Genaue Auswertung ist da. Läuft dieser Wurf gerade, nur die Punkte austauschen. */
-    genau(id, frames, T, arm) { const w = this.w; if (w && w.id === id) Object.assign(w, { bilder: frames, posen: frames.filter(f => f.L), arm, T }); }
+    /* Genaue Auswertung ist da. Läuft dieser Wurf gerade, Punkte austauschen, den Ablauf nur ganz am Anfang, damit nichts springt. */
+    genau(id, frames, T, arm) { const w = this.w; if (w && w.id === id) Object.assign(w, { bilder: frames, posen: frames.filter(f => f.L), arm, bahn: null }, w.u < 0.05 ? { T } : {}); }
     /* Mehrere Würfe nacheinander. hole(gilt) liefert sie, sobald sie ausgewertet sind. Klick, neuer Wurf oder eine andere Ansicht beenden die ganze Reihe. */
     async reihe(hole) { const lauf = this.lauf = {}, l = await hole(() => this.lauf === lauf); for (const w of l) if (this.lauf !== lauf || !await this.zeige(w)) break; if (this.lauf === lauf) this.lauf = null; }
     /* true, wenn die Anzeige bis zum Ende lief */
@@ -116,24 +166,23 @@
       const ganz = this.w === w && u >= 1; if (this.w === w) this.stop(true); return ganz;
     }
     async bild(w, u) {
-      const t = zeitpunkt(w.T, u), f = w.bilder.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), g = this.g;
+      // Alles gehört zum gezeigten Bild, nicht zur stufenlosen Zeit dazwischen. Sonst läge der Arm neben dem Arm im Bild.
+      const soll = zeitpunkt(w.T, u), f = w.bilder.reduce((a, b) => Math.abs(b.t - soll) < Math.abs(a.t - soll) ? b : a), g = this.g, t = f.t; w.u = u;
       if (w.f !== f) { const b = await createImageBitmap(f.blob); if (this.w !== w) return b.close(); w.b && w.b.close(); w.b = b; w.f = f; }
-      const k = w.b.width / 900, q = P[w.arm]; this.o.groesse(w.b.width, w.b.height, w.text || ''); g.drawImage(w.b, 0, 0);
-      const bis = w.posen.filter(p => p.t >= w.T.aim && p.t <= t), jetzt = haltung(w.posen, t);
+      const k = w.b.width / 900, b = w.bahn ||= bahn(w.posen, w.arm), jetzt = b.pos(t); this.o.groesse(w.b.width, w.b.height, w.text || ''); g.drawImage(w.b, 0, 0);
       // Armhaltungen seit dem Umkehrpunkt als Fächer, höchstens acht, damit das Bild lesbar bleibt
       const schritt = Math.max(1, (w.T.end - w.T.back) / 8);
       g.globalAlpha = 0.35; g.strokeStyle = FARBE.wurf; g.lineWidth = 2.5 * k; g.lineCap = g.lineJoin = 'round';
-      for (let x = w.T.back; x <= Math.min(t, w.T.end); x += schritt) { const L = haltung(w.posen, x); if (!L) continue; g.beginPath(); for (const i of [q.sh, q.el, q.wr]) g.lineTo(L[i][0], L[i][1]); g.stroke(); }
+      for (let x = w.T.back; x <= Math.min(t, w.T.end); x += schritt) { const p = b.pos(x); if (!p) continue; g.beginPath(); for (const i of [p.sh, p.el, p.wr]) g.lineTo(i[0], i[1]); g.stroke(); }
       g.globalAlpha = 1;
-      if (jetzt) zeichne(g, jetzt, w.arm, k);
-      const l = bis.map(p => p.L); if (jetzt && t >= w.T.aim) l.push(jetzt);
-      for (const [i, f2, b] of [[q.el, FARBE.ellbogen, 4], [q.wr, FARBE.hand, 5]]) { const z = l.map(L => L[i]); weg(g, z, '#000a', (b + 3) * k); weg(g, z, f2, b * k); }
+      const L = haltung(w.posen, t); if (L) zeichne(g, mitArm(L, jetzt, w.arm, jetzt && jetzt.tausch), w.arm, k);
+      verlaufslinien(g, b, w.T.aim, t, k);
       g.fillStyle = '#ffffff30'; g.fillRect(0, w.b.height - 5 * k, w.b.width, 5 * k); g.fillStyle = FARBE.wurf; g.fillRect(0, w.b.height - 5 * k, w.b.width * Math.min(1, u), 5 * k);
     }
     /* Ohne Kennung immer, sonst nur, wenn gerade dieser Wurf läuft */
     verwerfe(id) { if (this.w && this.w.id === id) this.stop(); }
     stop(still) { if (!still) this.lauf = null; const w = this.w; if (!w) return; this.w = null; w.b && w.b.close(); w.b = null; if (!still) this.o.ende && this.o.ende(); }
   }
-  const api = { zeichne, weg, haltung, grob, zeitpunkt, Runde, Verlauf, FARBE };
+  const api = { zeichne, haltung, bahn, strecke, verlaufslinien, mitArm, grob, zeitpunkt, Runde, Verlauf, FARBE };
   if (typeof module !== 'undefined') module.exports = api; else root.Koerper = api;
 })(typeof self !== 'undefined' ? self : this);

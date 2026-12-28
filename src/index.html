@@ -11,7 +11,7 @@
     <button data-view="treffer">Treffer</button>
     <button data-view="hilfe">Hilfe</button>
   </nav>
-  <div class="wer"><select id="wer" aria-label="Aktive Person"></select><label class="chk" title="An: Das Programm erkennt, wer wirft. Aus: Alle Würfe zählen für die gewählte Person"><input type="checkbox" id="werAuto">automatisch</label><button id="persBtn">Personen</button></div>
+  <div class="wer"><select id="wer" aria-label="Aktive Person"></select><button id="persBtn">Personen</button></div>
   <button id="setBtn">Einstellungen</button>
 </header>
 
@@ -20,7 +20,7 @@
     <div class="bar">
       <div class="seg" id="mode"><button data-m="live" class="on">Live</button><button data-m="replay" disabled>Wiederholung</button><button data-m="vergleich" disabled>Vergleich</button></div>
       <button id="camBtn" class="primary">Kameras starten</button>
-      <button id="fileBtn">Video öffnen</button><input id="file" type="file" accept="video/*,.mov,.mp4,.mkv,.webm" hidden>
+      <button id="fileBtn">Video öffnen</button><button id="mitBtn" title="Mitschnitte ansehen, abschalten oder löschen">Mitschnitte</button><input id="file" type="file" accept="video/*,.mov,.mp4,.mkv,.webm" hidden>
     </div>
     <div class="stage">
       <canvas id="cv" width="1280" height="720"></canvas>
@@ -29,8 +29,7 @@
       <div id="status"></div>
       <div id="prog" hidden><div class="pt"></div><div class="pb"><i></i></div><button id="cancel">Abbrechen</button></div>
     </div>
-    <div id="werFrage" class="note" role="status" hidden></div>
-    <p id="lernHinweis" class="note" hidden></p>
+    <div id="mitHinweis" class="note" hidden>Dein Training wird als Video ohne Ton auf diesem Laptop gespeichert. Alle im Bild sind darauf zu sehen. <button id="mitOk">In Ordnung</button> <button id="mitNein">Nicht mitschneiden</button></div>
     <ul id="checks" class="checks"></ul>
     <div id="replayBar" hidden>
       <div class="phases views" id="views"></div><div class="phases" id="phases"></div>
@@ -80,6 +79,8 @@
 
 <main id="v-treffer" class="view" hidden><div class="col" id="treffer"></div></main>
 
+<main id="v-mitschnitt" class="view" hidden><div class="col" id="mitschnitt"></div></main>
+
 <main id="v-hilfe" class="view" hidden><div class="col help">
   <h2>So klappt die Aufnahme</h2>
   <ol>
@@ -92,9 +93,9 @@
   <h2>Handy-Zeitlupe für die genaue Analyse</h2>
   <p>Der Wurf selbst dauert weniger als 150 Millisekunden. Eine Laptop-Kamera mit 30 Bildern pro Sekunde sieht davon nur 4 bis 5 Bilder. Nimm deshalb ab und zu ein Zeitlupenvideo mit 240 Bildern pro Sekunde auf, übertrag es auf den Laptop und wähl „Video öffnen“.</p>
   <h2>Deine Daten</h2>
-  <p>Kamerabilder, Videos und Messwerte bleiben auf diesem Gerät. Das Programm schickt sie nie ins Internet. Nur wenn du unter „Treffer“ einen Scolia-Automaten verbindest, baut es eine Verbindung zu Scolia auf. Dorthin gehen nur deine Seriennummer und dein Zugangsschlüssel, zurück kommen deine Treffer. Liest das Programm den Scolia-Bildschirm per Kamera mit, wertet es nur das sichtbare Bild auf diesem Gerät aus und fragt nichts bei Scolia ab. Dauerhaft gespeichert werden Messwerte, Treffer, dein Trainingsplan und die Bilder deines besten und deines gemerkten Wurfs für den Vergleich.</p>
+  <p>Kamerabilder, Videos und Messwerte bleiben auf diesem Gerät. Das Programm schickt sie nie ins Internet. Nur wenn du unter „Treffer“ einen Scolia-Automaten verbindest, baut es eine Verbindung zu Scolia auf. Dorthin gehen nur deine Seriennummer und dein Zugangsschlüssel, zurück kommen deine Treffer. Liest das Programm den Scolia-Bildschirm per Kamera mit, wertet es nur das sichtbare Bild auf diesem Gerät aus und fragt nichts bei Scolia ab. Dauerhaft gespeichert werden Messwerte, Treffer, dein Trainingsplan und die Bilder deines besten und deines gemerkten Wurfs für den Vergleich. Dazu kommt der Mitschnitt des Trainings, solange er eingeschaltet ist. Unter „Mitschnitte“ siehst du ihn an, schaltest ihn ab oder löschst ihn.</p>
   <h2>Mehrere Personen</h2>
-  <p>Leg unter „Personen“ für jede Person ein Profil an und lass sie zum Einlernen drei Darts werfen. Danach erkennt das Programm an Körpermaßen, Wurfstil, Kleidung und Haaren, wer wirft. An einem neuen Tag mit anderer Kleidung fragt es eher einmal nach. Ist es sich bei einem Dart nicht sicher, wartet es kurz ab, ob die nächsten Darts die Frage klären. Sehr ähnliche Personen im gleichen Trikot kann es verwechseln. Einen falsch zugeordneten Wurf änderst du neben dem Ergebnis unter „Geworfen von“.</p>
+  <p>Leg unter „Personen“ für jede Person ein Profil mit Wurfarm und Körpergröße an. Wähl oben aus, wer wirft, bevor geworfen wird. War die falsche Person gewählt, änderst du das neben dem Ergebnis unter „Geworfen von“.</p>
   <h2>Was das Programm nicht messen kann</h2>
   <ul id="nicht"></ul>
   <h2>Quellen</h2><ul id="quellen" class="src"></ul>
@@ -120,8 +121,7 @@
 
 <dialog id="persDlg"><form method="dialog">
   <h2>Personen</h2><ul id="persList"></ul>
-  <p class="small">Jede Person hat eigene Würfe, ein eigenes Vorbild und eine eigene Auswertung. Mit dem Haken bei „automatisch“ ordnet das Programm jeden Wurf selbst zu und fragt nach, wenn es unsicher ist.</p>
-  <label class="chk"><input type="checkbox" id="gaeste"><span>Es werfen auch Gäste ohne Profil mit. Dann fragt das Programm öfter nach.</span></label>
+  <p class="small">Jede Person hat eigene Würfe, ein eigenes Vorbild und eine eigene Auswertung. Wähl oben im Fenster aus, wer gerade wirft.</p>
   <div class="row"><button type="button" id="persNeu">Person hinzufügen</button><button class="primary" value="ok">Fertig</button></div>
 </form></dialog>
 
@@ -132,12 +132,14 @@
     <label for="arm">Wurfarm</label><select id="arm"><option value="right">Rechts</option><option value="left">Links</option></select>
     <label for="height">Körpergröße in cm</label><input id="height" type="number" min="100" max="230" step="1" required>
   </div>
-  <label class="chk"><input type="checkbox" id="pOk"><span>Diese Person ist einverstanden, dass das Programm sie automatisch erkennt.</span></label>
-  <p class="small">Dafür speichert es Körpermaße, Wurfstil und die Farben von Haaren und Kleidung, aber keine Fotos. Die Daten bleiben auf diesem Gerät. Ohne Haken wählst du die Person von Hand. Nimmst du den Haken weg, werden die Daten gelöscht. Bei Kindern entscheiden die Eltern.</p>
   <div class="row"><button value="no" formnovalidate>Abbrechen</button><button value="ok" class="primary">Speichern</button></div>
 </form></dialog>
 
 <dialog id="delDlg"><form method="dialog"><h2>Person löschen</h2><p id="delText"></p>
+  <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Endgültig löschen</button></div>
+</form></dialog>
+
+<dialog id="mitDlg"><form method="dialog"><h2>Mitschnitt löschen</h2><p id="mitDlgText"></p>
   <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Endgültig löschen</button></div>
 </form></dialog>
 
@@ -150,5 +152,5 @@
   <p id="vidFps"></p>
   <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Auswerten</button></div>
 </form></dialog>
-<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="personen.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="tagesrechnung.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="koerper.js"></script><script src="app.js"></script><script src="raumabgleich.js"></script><script src="entwicklung.js"></script><script src="tagesanalyse.js"></script><script src="vergleich-ansicht.js"></script><script src="schirmui.js"></script><script src="trefferui.js"></script>
+<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="tagesrechnung.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="koerper.js"></script><script src="app.js"></script><script src="raumabgleich.js"></script><script src="entwicklung.js"></script><script src="tagesanalyse.js"></script><script src="vergleich-ansicht.js"></script><script src="schirmui.js"></script><script src="trefferui.js"></script><script src="mitschnitt.js"></script>
 </body></html>
