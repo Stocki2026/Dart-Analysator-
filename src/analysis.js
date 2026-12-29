@@ -266,7 +266,11 @@
   }
   /* Prüft eine gemeldete Bewegung: Liefert einen Grund, wenn sie eindeutig kein Wurf ist, sonst null. Im Zweifel zählt sie als Wurf. */
   function keinWurf(frames, opt) {
-    const k = ARM[opt.arm], T = opt.trigger, l = frames.filter(f => f.L && f.L[k.wr][2] > 0.3 && f.L[k.el][2] > 0.4 && f.L[k.sh][2] > 0.4);
+    const k = ARM[opt.arm], T = opt.trigger; let l = frames.filter(f => f.L && f.L[k.wr][2] > 0.3 && f.L[k.el][2] > 0.4 && f.L[k.sh][2] > 0.4);
+    // Läuft jemand vorbei, springt die Erkennung kurz auf diese Person. Solche Bilder sagen nichts über die Bewegung.
+    const nah = l.filter(f => Math.abs(f.t - T) < 200); if (nah.length > 2) {
+      const o = [0, 1].map(i => median(nah.map(f => f.L[k.sh][i]))), arm = median(nah.map(f => dist(f.L[k.sh], f.L[k.el]) + dist(f.L[k.el], f.L[k.wr]))); l = l.filter(f => dist(f.L[k.sh], o) < 0.8 * arm);
+    }
     if (l.length < 12) return null;
     const m3 = f => l.map((_, i) => median([l[Math.max(0, i - 1)], l[i], l[Math.min(l.length - 1, i + 1)]].map(f)));
     const a = m3(f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr])), t = l.map(f => f.t);
@@ -284,10 +288,10 @@
     const dt = median(t.slice(1).map((x, i) => x - t[i]).filter((_, i) => t[i] > T - 500)); let luecke = 0; for (let i = Math.max(1, lo); i <= hi; i++) luecke = Math.max(luecke, t[i] - t[i - 1]);
     const unscharf = 0.4 * Math.min(dt, 70) + 0.5 * Math.max(0, luecke - dt); if (isFinite(dauer) && dauer > 125 + unscharf) return 'zu langsam';
     // Reichen, Zeigen, Darts ziehen: Der Oberarm kommt von unten oder wird erst gehoben, der Ellbogen ist kaum gebeugt, die Streckung eher langsam.
-    // Jedes für sich kommt auch bei Würfen vor. Erst mehrere zusammen oder ein sehr deutliches Zeichen zählen.
+    // Jedes für sich kommt auch bei Würfen vor. Die Werte sind an 60000 nachgestellten Bewegungen abgestimmt, ohne mehr Würfe zu verlieren. Erst mehrere zusammen oder ein sehr deutliches Zeichen zählen.
     const heb = m3(f => Math.atan2(f.L[k.sh][1] - f.L[k.el][1], Math.abs(f.L[k.el][0] - f.L[k.sh][0])) * DEG), vor = median(heb.filter((_, i) => t[i] > t[lo] - 350 && t[i] <= t[lo] + 20));
     let iE = lo; while (iE < hi && t[iE] < tE) iE++; if (sprung <= 0.05 && heb[iE] < heb[lo] - 35) return 'Arm gesenkt'; // nach dem Trinken oder Zielen ohne Wurf
-    const teil = x => Math.max(0, Math.min(1.3, x)); if (teil((dauer - unscharf - 60) / 50) + teil((a[lo] - 78) / 25) + teil((-25 - heb[lo]) / 25) + teil((-32 - vor) / 35) + (sprung <= 0.05 ? teil((heb[iE] - heb[lo] - 25) / 15) : 0) >= 1) return 'eher gereicht oder gezeigt';
+    const teil = x => Math.max(0, Math.min(1.3, x)); if (teil((dauer - unscharf - 50) / 65) + teil((a[lo] - 73) / 30) + teil((-12 - heb[lo]) / 45) + teil((-30 - vor) / 75) + 0.3 * teil((t[hi] - t[lo] - 0.6 * unscharf - 380) / 140) + (sprung <= 0.05 ? teil((heb[iE] - heb[lo] - 25) / 15) : 0) >= 1) return 'eher gereicht oder gezeigt';
     if (sprung > 0.05) return null; // zu unruhig, um Hin und Her sicher zu zählen
     // Mehrmals hin und her: Winken, Jubeln. Probeschwünge strecken den Arm nicht so weit.
     let n = 0, unten = false; const tief = a[lo] + 0.35 * hub, hoch = a[lo] + 0.7 * hub;

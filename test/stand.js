@@ -25,8 +25,7 @@ async function auf(o = {}) {
   const profil = o.profil || fs.mkdtempSync(path.join(os.tmpdir(), 'nacht-'));
   const c = await chromium.launchPersistentContext(profil, { viewport: { width: 1360, height: 860 }, args: ['--autoplay-policy=no-user-gesture-required', ...(o.args || [])] }), fehler = [], p = c.pages()[0];
   const horch = q => { q.on('pageerror', e => fehler.push('Seite: ' + e.message + ' ' + (e.stack || '').split('\n')[1])); q.on('console', m => { if (['error', 'warning'].includes(m.type())) fehler.push(m.text().slice(0, 300)); }); q.on('dialog', d => d.accept()); }; horch(p); c.on('page', horch);
-  await c.addInitScript(({ code, kam, daten }) => {
-    if (daten && location.href !== 'about:blank' && !localStorage.getItem('gefuellt')) { try { localStorage.setItem('gefuellt', '1'); for (const k in daten) localStorage.setItem(k, typeof daten[k] === 'string' ? daten[k] : JSON.stringify(daten[k])); } catch (e) { console.error(e.message); } }
+  await c.addInitScript(({ code, kam }) => {
     window.T0 = performance.now(); window.KAM = { geraete: ['seite', 'hinten', 'frei'], fps: 30, stoer: 0, spaet: 30, aus: {}, weg: {}, uhr: 'normal', auf: 0, offen: 0, ...kam };
     const M = navigator.mediaDevices, spuren = new WeakMap(); if (!M) return;
     M.enumerateDevices = async () => KAM.geraete.map((n, i) => ({ kind: 'videoinput', deviceId: 'id-' + n, label: 'Kamera ' + n, groupId: 'g' + i }));
@@ -34,7 +33,7 @@ async function auf(o = {}) {
       const id = v.video?.deviceId?.exact, n = id ? id.slice(3) : KAM.geraete[0], nr = KAM.geraete.indexOf(n);
       await new Promise(r => setTimeout(r, 60)); if (KAM.gesperrt) throw new DOMException('nein', 'NotAllowedError'); if (!KAM.geraete.length) throw new DOMException('keine', 'NotFoundError'); if (nr < 0) throw new DOMException('fehlt', 'OverconstrainedError'); if (KAM.weg[n]) throw new DOMException('belegt', 'NotReadableError');
       const W = KAM.breite || 1280, H = KAM.hoehe || 720, k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d'), s = k.captureStream(0), tr = s.getVideoTracks()[0]; let an = 0, stau = 0; KAM.auf++; KAM.offen++; spuren.set(tr, 'id-' + n);
-      const male = z => { if (KAM.aus[n]) return; const t = Math.round(z - T0), B = (nr << 21) | (t & 0x1fffff); g.fillStyle = KAM.dunkel ? '#0a0c0e' : '#456'; g.fillRect(0, 0, W, H); g.fillStyle = '#fc8'; g.fillRect(100 + (t % 3200) / 4, 200, 60, 60); if (KAM.male) KAM.male(g, n, z, W, H); for (let i = 0; i < 24; i++) { g.fillStyle = B >> (23 - i) & 1 ? '#fff' : '#000'; g.fillRect(i * W / 24, H * .89, W / 24 + 1, H * .11 + 1); } tr.requestFrame(); };
+      const male = z => { if (KAM.aus[n]) return; const t = Math.round(z - T0), B = (nr << 21) | (t & 0x1fffff); g.fillStyle = KAM.dunkel ? '#0a0c0e' : '#456'; g.fillRect(0, 0, W, H); g.fillStyle = '#fc8'; g.fillRect(100 + (t % 3200) / 4, 200, 60, 60); if (!KAM.male?.(g, n, z, W, H)) for (let i = 0; i < 24; i++) { g.fillStyle = B >> (23 - i) & 1 ? '#fff' : '#000'; g.fillRect(i * W / 24, H * .89, W / 24 + 1, H * .11 + 1); } tr.requestFrame(); };
       let uhr; const lauf = () => { uhr = setTimeout(lauf, 1000 / KAM.fps); const z = performance.now(), ST = KAM.stoer; if (tr.readyState === 'ended') { clearTimeout(uhr); KAM.offen--; return; } if (Math.random() < ST * .06) return; if (Math.random() < ST * .025) stau = z + 80 + 180 * Math.random(); an = Math.max(an + 4, z + KAM.spaet + Math.random() * 25 * ST, stau); setTimeout(male, an - z, z); if (Math.random() < ST * .1) setTimeout(() => tr.requestFrame(), an - z + 12); }; lauf(); KAM.spur ||= {}; KAM.spur[n] = tr; return s;
     };
     const alt = MediaStreamTrack.prototype.getSettings; MediaStreamTrack.prototype.getSettings = function () { const e = alt.call(this); return spuren.has(this) ? { ...e, deviceId: spuren.get(this) } : e; };
@@ -43,8 +42,14 @@ async function auf(o = {}) {
     // Erst nach dem Laden der Seite: worker.js wird durch die Puppe ersetzt, alles andere bleibt echt
     const tausche = () => { const Echt = window.Worker; window.Puppen = []; window.Worker = function (n, x) { if (n !== 'worker.js') return new Echt(n, x); const E = Object.getPrototypeOf(Echt.prototype) === EventTarget.prototype ? Echt : Object.getPrototypeOf(Echt); const w = new E(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); if (window.PUPPE) w.postMessage({ cmd: 'steuer', o: window.PUPPE }); Puppen.push(w); return w; }; window.puppe = o => { window.PUPPE = { ...window.PUPPE, ...o }; Puppen.forEach(w => w.postMessage({ cmd: 'steuer', o })); }; };
     if (location.protocol === 'http:') tausche(); else document.addEventListener('DOMContentLoaded', tausche); // die Erkennung lädt schon beim Öffnen, die HTML-Fassung setzt vorher ihren eigenen Worker ein
-  }, { code: puppe({ ...START, ...o.puppe }), kam: o.kam || {}, daten: o.daten || null });
+  }, { code: puppe({ ...START, ...o.puppe }), kam: o.kam || {} });
   if (o.vorher) await c.addInitScript(o.vorher);
+  // Vorgaben erst nach dem Laden setzen: Greift ein Startskript des Prüfstands über file:// auf localStorage zu, ist es manchmal ein anderer Speicher als nach dem Neuladen
+  if (o.daten && !o.profil) {
+    const leer = o.datei && path.join(path.dirname(path.resolve(o.datei)), 'stand-leer.html'); if (leer) fs.writeFileSync(leer, '<!DOCTYPE html>');
+    const q = await c.newPage(); await q.goto(o.datei ? url.replace(/[^/]*$/, '') + 'stand-leer.html' : url.replace('index.html', 'style.css'));
+    await q.evaluate(daten => { for (const k in daten) localStorage.setItem(k, typeof daten[k] === 'string' ? daten[k] : JSON.stringify(daten[k])); }, o.daten); await q.close();
+  }
   await p.goto(url); await p.waitForFunction(() => typeof boot !== 'undefined' && boot.then(() => true), null, { timeout: 20000 }).catch(e => fehler.push('Start: ' + e.message.split('\n')[0]));
   return { c, p, fehler, profil, url, srv, takt: { ...START, ...o.puppe }.takt, zu: async weg => { await c.close(); srv?.close(); if (weg !== false) fs.rmSync(profil, { recursive: true, force: true }); } };
 }

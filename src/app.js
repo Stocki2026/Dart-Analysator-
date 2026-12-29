@@ -178,9 +178,7 @@ class Cam {
     // nach dem Wurf (ende) genügen etwa 30 Bilder/s
     const pickd = this.ring.filter(f => { if (!f.bmp || f.t < a || f.t > b || (f.t < dense && f.t - merk.last < 60) || (f.t > ende && f.t - merk.last < 30)) return false; merk.last = f.t; return true; });
     const copies = await Promise.all(pickd.map(async f => ({ t: f.t, bmp: await createImageBitmap(f.bmp) })));
-    const out = [];
-    for (const f of copies) { out.push({ t: f.t, blob: await jpeg(f.bmp) }); f.bmp.close(); }
-    return out;
+    return (await Promise.all(copies.map(async (f, i) => ({ t: f.t, blob: await jpeg(f.bmp) || (pickd[i].bmp && await jpegSelbst(pickd[i].bmp).catch(() => null)) })))).filter(f => f.blob);
   }
   stop() { this.on = false; this.stream && this.stream.getTracks().forEach(t => t.stop()); this.stream = null; this.v.srcObject = null; this.helferAus(); this.ring.forEach(f => f.bmp?.close()); this.ring = []; }
   get id() { return this.track && this.track.getSettings().deviceId; }
@@ -361,7 +359,19 @@ async function nachtragen(th, sf, views) {
 }
 let queue = Promise.resolve(), cancelled = false;
 
-const jpeg = async bmp => { const c = new OffscreenCanvas(bmp.width, bmp.height); c.getContext('2d').drawImage(bmp, 0, 0); return c.convertToBlob({ type: 'image/jpeg', quality: 0.8 }); };
+/* Im Hauptprozess verpackt der Browser Bilder nur in Pausen. Ist der Rechner ausgelastet, wartet jedes Bild dann bis zu Sekunden und die Würfe stauen sich.
+   Deshalb macht es ein eigener Prozess. Fällt der aus, geht es wie früher weiter. */
+const jpegSelbst = async bmp => { const c = new OffscreenCanvas(bmp.width, bmp.height); c.getContext('2d').drawImage(bmp, 0, 0); return c.convertToBlob({ type: 'image/jpeg', quality: 0.8 }); };
+const packer = {
+  w: null, n: 0, p: new Map(), aus: false,
+  ende() { this.aus = true; this.w?.terminate(); this.w = null; for (const q of this.p.values()) q(null); this.p.clear(); },
+  gib(bmp) {
+    if (!this.w) { this.w = new Worker('bildworker.js'); this.w.onerror = () => this.ende(); this.w.onmessage = ({ data: d }) => { const q = this.p.get(d.id); this.p.delete(d.id); q?.(d.blob || null); }; }
+    return new Promise(a => { const id = ++this.n, uhr = setTimeout(() => this.ende(), 8000); this.p.set(id, b => { clearTimeout(uhr); a(b); }); this.w.postMessage({ id, packen: bmp }, [bmp]); });
+  }
+};
+/* Verbraucht bmp. Liefert null, wenn der Prozess mitten darin ausfällt */
+const jpeg = async bmp => { if (packer.aus) { const b = await jpegSelbst(bmp); bmp.close(); return b; } try { return await packer.gib(bmp); } catch { packer.ende(); return null; } };
 /* Genaue Erkennung einer Bildfolge {t, blob, L}. Findet sie in einem Bild nichts oder wird sie abgebrochen, bleibt der vorhandene Punkt. Ergebnis.ganz: vollständig durchgelaufen. */
 async function detectAll(l, job, tausch) {
   const P = await fein.nimm(), out = l.map(f => ({ ...f })), ms = [];
@@ -500,7 +510,7 @@ async function analyzeVideo(v, slow) {
     const out = []; await fine.reset();
     for (let j = 0; j < fr.length; j++) {
       if (cancelled) throw new Error('abgebrochen');
-      const bmp = await at(fr[j][0]), blob = await jpeg(bmp), r = await fine.detect(bmp);
+      const bmp = await at(fr[j][0]), blob = await jpegSelbst(bmp), r = await fine.detect(bmp);
       out.push({ t: fr[j][1], L: r.L, blob, w: r.w, h: r.h });
       progress(`Wurf ${k + 1} von ${hits.length} wird genau ausgewertet`, j / fr.length);
     }

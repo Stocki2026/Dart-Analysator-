@@ -57,14 +57,30 @@ function scheibenBild(c, t, bmp) {
   if (++w.n < 8 || w.rechnet) return; // Kamera regelt am Anfang noch die Helligkeit
   if (!w.lage) { if (w.pruefen || performance.now() > w.erneut) pruefeLage(c, w, bmp); return; }
   w.g.drawImage(bmp, 0, 0, Scheibe.KW, w.kh);
-  const r = w.waechter.push(t, Scheibe.klein(w.g.getImageData(0, 0, Scheibe.KW, w.kh).data, w.waechter.maske)); if (!r) return;
+  const r = w.waechter.push(t, Scheibe.klein(w.g.getImageData(0, 0, Scheibe.KW, w.kh).data, w.waechter.maske));
+  if (w.nach) { // neuer Dart: noch ein paar ruhige Bilder sammeln, dann rechnen
+    if (r) mische(w.nach, bmp); if (r && w.nach.n < 6 && t - w.nach.t < 500) return;
+    const m = w.nach; w.nach = null; return neuerDart(c, w, m.seit, t, m.cv);
+  }
+  if (!r) return;
   if (r === 'ruhe') {
     if (w.verdeckt) { w.verdeckt = false; pruefeLage(c, w, bmp); return; } // nach dem Ziehen der Darts kann die Kamera verrückt sein
-    if (!w.vor || t - w.vorT > 700) { w.vorT = t; kopie(bmp).then(b => { if (w.vorT === t) { w.vor?.close(); w.vor = b; } else b.close(); }, () => {}); }
+    if (!w.mitte && (!w.vor || t - w.vorT > 700)) w.mitte = { t };
+    if (w.mitte) {
+      if (t - w.mitte.t > 1000) w.mitte = { t }; // dazwischen war Bewegung
+      const m = w.mitte; mische(m, bmp); if (m.n < 6 && w.vor) return;
+      if (m.n >= 6) w.mitte = null; w.vorT = t; kopie(m.cv).then(b => { if (w.vorT === t) { w.vor?.close(); w.vor = b; } else b.close(); }, () => {});
+    }
     return;
   }
+  w.mitte = null;
   if (t - r.seit > 1800) { w.vor?.close(); w.vor = null; w.verdeckt = true; return; } // so lange dauert kein Einschlag, das war eine Hand an der Scheibe
-  neuerDart(c, w, r.seit, t, bmp);
+  w.nach = { seit: r.seit, t }; mische(w.nach, bmp);
+}
+/* Mittel aus mehreren ruhigen Bildern: Bei wenig Licht verdeckt das Rauschen sonst die dünne Dartspitze */
+function mische(m, bmp) {
+  if (!m.cv) { m.cv = new OffscreenCanvas(bmp.width, bmp.height); m.g = m.cv.getContext('2d'); m.n = 0; }
+  m.g.globalAlpha = 1 / ++m.n; m.g.drawImage(bmp, 0, 0);
 }
 async function neuerDart(c, w, seit, t, bmp) {
   const vor = w.vor; w.vor = null; w.vorT = t; w.rechnet = true;

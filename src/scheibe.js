@@ -10,6 +10,7 @@
   const polar = (r, grad) => [r * Math.sin(grad * RAD), r * Math.cos(grad * RAD)];
   /* Diese vier Punkte klickt man beim Einrichten an: Draht zwischen zwei Feldern am Außenrand des Doppelrings */
   const ECKEN = [{ name: '5 und 20', p: polar(R, -9) }, { name: '13 und 6', p: polar(R, 81) }, { name: '17 und 3', p: polar(R, 171) }, { name: '8 und 11', p: polar(R, 261) }];
+  const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   const median = a => { const s = Float64Array.from(a).sort(); return s.length ? s[s.length >> 1] : NaN; };
 
   function solve(A, b) { // Gauß mit Pivotsuche
@@ -213,10 +214,15 @@
   /* ---------- Neuen Dart finden ---------- */
   /* Unterschied zweier Bilder, Helligkeitsschwankung der Kamera herausgerechnet, leicht geglättet */
   function unterschied(vor, nach, maske) {
-    const { w, h } = nach, n = w * h, a = vor.d, b = nach.d, D = new Uint8Array(n), gain = [1, 1, 1];
-    for (let c = 0; c < 3; c++) { const q = []; for (let i = 0; i < n; i += 37) { if (maske && !maske[i]) continue; const x = a[i * 4 + c], y = b[i * 4 + c]; if (x > 25 && x < 235 && y > 10 && y < 245) q.push(y / x); } if (q.length > 200) gain[c] = Math.min(1.4, Math.max(0.7, median(q))); }
+    const { w, h } = nach, n = w * h, a = vor.d, b = nach.d, D = new Uint8Array(n), gain = [1, 1, 1], off = [0, 0, 0];
+    // Gerade durch dunkle und helle Stellen: Ändert sich das Licht, verschieben sich dunkle Felder anders als helle
+    for (let c = 0; c < 3; c++) {
+      const q = []; for (let i = 0; i < n; i += 37) { if (maske && !maske[i]) continue; const x = a[i * 4 + c], y = b[i * 4 + c]; if (x > 3 && x < 240 && y > 3 && y < 245) q.push([x, y]); } if (q.length < 200) continue;
+      q.sort((u, v) => u[0] + u[1] - v[0] - v[1]); const k = Math.floor(q.length / 3), m = (l, j) => mean(l.map(z => z[j])), mitte = l => { const d = median(l.map(z => z[1] - z[0])), g = l.filter(z => Math.abs(z[1] - z[0] - d) < 12); return [m(g, 0), m(g, 1)]; }, u = mitte(q.slice(0, k)), o = mitte(q.slice(-k));
+      gain[c] = o[0] - u[0] > 15 ? Math.min(1.4, Math.max(0.7, (o[1] - u[1]) / (o[0] - u[0]))) : 1; off[c] = Math.min(30, Math.max(-30, (u[1] + o[1]) / 2 - gain[c] * (u[0] + o[0]) / 2));
+    }
     const roh = new Uint8Array(n);
-    for (let i = 0, j = 0; i < n; i++, j += 4) { if (maske && !maske[i]) continue; let m = 0; for (let c = 0; c < 3; c++) { const e = Math.abs(Math.min(255, a[j + c] * gain[c]) - b[j + c]); if (e > m) m = e; } roh[i] = m; }
+    for (let i = 0, j = 0; i < n; i++, j += 4) { if (maske && !maske[i]) continue; let m = 0; for (let c = 0; c < 3; c++) { const e = Math.abs(Math.max(0, Math.min(255, a[j + c] * gain[c] + off[c])) - b[j + c]); if (e > m) m = e; } roh[i] = m; }
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; D[i] = (4 * roh[i] + 2 * (roh[i - 1] + roh[i + 1] + roh[i - w] + roh[i + w]) + roh[i - w - 1] + roh[i - w + 1] + roh[i + w - 1] + roh[i + w + 1]) >> 4; }
     return D;
   }
