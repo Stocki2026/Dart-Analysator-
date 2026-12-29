@@ -8,7 +8,7 @@ if(O.haengt){d.bmp.close();return}if(O.fehler){d.bmp.close();return postMessage(
 const w=d.bmp.width,h=d.bmp.height,B=lies(d.bmp),kam=B>>21,T=B&0x1fffff,t=T%O.takt;d.bmp.close();const ms=O.ms*(modell==='heavy'?1:.4),t0=performance.now();while(performance.now()-t0<ms);
 const ruht=T>=O.pause;
 const e2=u=>u<=0?0:u>=1?1:u*u*(3-2*u),o=ruht?-80:t<300?-80+90*e2(t/300):t<1950?10+12*e2((t-1500)/130):22-102*e2((t-1950)/300),th=(ruht?165:t<300?165-75*e2(t/300):t<1200?90:t<1500?90-32*e2((t-1200)/300):t<1630?58+107*e2((t-1500)/130):165)/57.2958,px=h/240,g=()=>(Math.random()+Math.random()-1)*1.2*px;
-const s=O.arm==='left'?-1:1,mx=O.weg?w*.95:s>0?w/3:w*2/3,P=(x,y,v=.95)=>[kam===1?w/2+x*px+g():mx+s*x*px+g(),y*px+30*px+g(),v],L=Array.from({length:33},()=>P(0,60)),ua=33,fa=26,r=o/57.2958,ex=ua*Math.cos(r),ey=60-ua*Math.sin(r),a=Math.PI-r+th;
+const s=O.arm==='left'?-1:1,mx=O.weg?w*.95:(s>0?w/3:w*2/3)+(O.ort||0)*w,P=(x,y,v=.95)=>[kam===1?w/2+x*px+g():mx+s*x*px+g(),y*px+30*px+g(),v],L=Array.from({length:33},()=>P(0,60)),ua=33,fa=26,r=o/57.2958,ex=ua*Math.cos(r),ey=60-ua*Math.sin(r),a=Math.PI-r+th;
 const wx=ex+fa*Math.cos(a),wy=ey+fa*Math.sin(a),R=O.arm==='left'?{sh:11,el:13,wr:15,ix:19,o:[12,14,16]}:{sh:12,el:14,wr:16,ix:20,o:[11,13,15]};
 if(kam===1){const q=s;L[R.sh]=P(18*q,60);L[R.o[0]]=P(-18*q,60);L[R.el]=P(20*q,ey);L[R.wr]=P(18*q,wy);L[R.ix]=P(17*q,wy-8);L[R.o[1]]=P(-20*q,90);L[R.o[2]]=P(-20*q,115);L[23]=P(-10,115);L[24]=P(10,115)}
 else{L[R.sh]=P(0,60);L[R.o[0]]=P(4,60,.8);L[R.el]=P(ex,ey);L[R.wr]=P(wx,wy);L[R.ix]=P(ex+34*Math.cos(a),ey+34*Math.sin(a));L[R.o[1]]=P(6,85,.6);L[R.o[2]]=P(10,105,.6);L[24]=L[23]=P(-4,115)}

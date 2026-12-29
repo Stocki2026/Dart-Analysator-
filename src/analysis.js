@@ -44,8 +44,8 @@
       let lo = win[0];
       for (const x of win) if (x.a < lo.a) lo = x;
       const len = Math.max(median(this.h.map(x => x.fa)), median(this.h.map(x => x.ua)) * 0.7);
-      const ok = lo.a <= 115 && cur.a >= 125 && cur.a - lo.a >= 42 &&
-        lo.w[1] < lo.e[1] - 0.25 * len &&                 // Hand war über dem Ellenbogen
+      const ok = lo.a <= 118 && cur.a >= 118 && cur.a - lo.a >= 38 &&
+        win.some(x => x.t >= lo.t && x.w[1] < x.e[1] - 0.25 * len) && // Hand war über dem Ellenbogen. Bei weitem Ausholen kippt sie am Umkehrpunkt nach hinten weg, deshalb auch danach
         cur.e[1] - lo.e[1] < 0.6 * len &&                 // Arm wird nicht einfach gesenkt
         Math.abs(cur.w[0] - lo.w[0]) > 0.5 * len &&       // Hand bewegt sich nach vorn
         cur.w[1] < cur.e[1] + 0.75 * len &&
@@ -271,17 +271,24 @@
     const m3 = f => l.map((_, i) => median([l[Math.max(0, i - 1)], l[i], l[Math.min(l.length - 1, i + 1)]].map(f)));
     const a = m3(f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr])), t = l.map(f => f.t);
     // Springt die Erkennung oft oder fehlen Bilder, lässt sich nichts sicher ausschließen
-    const roh = l.map(f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr])); if (roh.filter((x, i) => Math.abs(x - a[i]) > 22).length > 0.05 * l.length) return null;
+    const roh = l.map(f => jointAngle(f.L[k.sh], f.L[k.el], f.L[k.wr])), sprung = roh.filter((x, i) => Math.abs(x - a[i]) > 22).length / l.length; if (sprung > 0.12) return null;
     // Umkehrpunkt und Ende der gemeldeten Streckung
     let lo = -1; for (let i = 0; i < l.length; i++) if (t[i] >= T - 700 && t[i] <= T && (lo < 0 || a[i] <= a[lo] + 2)) lo = i;
     if (lo < 0) return null;
     let hi = lo; for (let i = lo; i < l.length && t[i] <= T + 300; i++) if (a[i] > a[hi]) hi = i;
     const hub = a[hi] - a[lo]; if (hub < 25) return null;
-    // Dauer der Streckung zwischen 20 und 80 Prozent. Beim Wurf höchstens gut 100 ms, dazu die Unschärfe durch den Bildabstand.
-    const wann = (von, bis, q) => { const z = a[von] + q * (a[bis] - a[von]); for (let i = von + 1; i <= bis; i++) if (a[i] >= z) return t[i - 1] + (t[i] - t[i - 1]) * Math.max(0, Math.min(1, (z - a[i - 1]) / (a[i] - a[i - 1] || 1))); return t[bis]; };
-    const dt = median(t.slice(1).map((x, i) => x - t[i]).filter((_, i) => t[i] > T - 500)), dauer = wann(lo, hi, 0.8) - wann(lo, hi, 0.2);
-    let luecke = 0; for (let i = Math.max(1, lo); i <= hi; i++) luecke = Math.max(luecke, t[i] - t[i - 1]);
-    if (dauer > 170 + 0.6 * Math.min(dt, 70) + 0.8 * Math.max(0, luecke - dt)) return 'zu langsam';
+    // Kürzeste Zeit, in der sich der Ellbogen um 40 Grad streckt. Beim Wurf 20 bis 80 ms, beim Reichen und Zeigen über 100 ms, dazu die Unschärfe durch den
+    // Bildabstand. Die ganze Dauer taugt nicht: Bei kurzem Nachschwung streckt sich der sinkende Arm danach langsam weiter.
+    const G = Math.min(40, 0.8 * hub), wann = z => { for (let i = lo + 1; i <= hi; i++) if (a[i] >= z) return t[i - 1] + (t[i] - t[i - 1]) * Math.max(0, Math.min(1, (z - a[i - 1]) / (a[i] - a[i - 1] || 1))); return t[hi]; };
+    let dauer = Infinity, tE = t[hi]; for (let z = a[lo] + 3; z + G <= a[hi]; z += 3) { const e = wann(z + G), d = (e - wann(z)) * 40 / G; if (d < dauer) { dauer = d; tE = e; } }
+    const dt = median(t.slice(1).map((x, i) => x - t[i]).filter((_, i) => t[i] > T - 500)); let luecke = 0; for (let i = Math.max(1, lo); i <= hi; i++) luecke = Math.max(luecke, t[i] - t[i - 1]);
+    const unscharf = 0.4 * Math.min(dt, 70) + 0.5 * Math.max(0, luecke - dt); if (isFinite(dauer) && dauer > 125 + unscharf) return 'zu langsam';
+    // Reichen, Zeigen, Darts ziehen: Der Oberarm kommt von unten oder wird erst gehoben, der Ellbogen ist kaum gebeugt, die Streckung eher langsam.
+    // Jedes für sich kommt auch bei Würfen vor. Erst mehrere zusammen oder ein sehr deutliches Zeichen zählen.
+    const heb = m3(f => Math.atan2(f.L[k.sh][1] - f.L[k.el][1], Math.abs(f.L[k.el][0] - f.L[k.sh][0])) * DEG), vor = median(heb.filter((_, i) => t[i] > t[lo] - 350 && t[i] <= t[lo] + 20));
+    let iE = lo; while (iE < hi && t[iE] < tE) iE++; if (sprung <= 0.05 && heb[iE] < heb[lo] - 35) return 'Arm gesenkt'; // nach dem Trinken oder Zielen ohne Wurf
+    const teil = x => Math.max(0, Math.min(1.3, x)); if (teil((dauer - unscharf - 60) / 50) + teil((a[lo] - 78) / 25) + teil((-25 - heb[lo]) / 25) + teil((-32 - vor) / 35) + (sprung <= 0.05 ? teil((heb[iE] - heb[lo] - 25) / 15) : 0) >= 1) return 'eher gereicht oder gezeigt';
+    if (sprung > 0.05) return null; // zu unruhig, um Hin und Her sicher zu zählen
     // Mehrmals hin und her: Winken, Jubeln. Probeschwünge strecken den Arm nicht so weit.
     let n = 0, unten = false; const tief = a[lo] + 0.35 * hub, hoch = a[lo] + 0.7 * hub;
     for (let i = 1; i < l.length; i++) { if (Math.max(a[i], a[i - 1]) < tief) unten = true; else if (Math.min(a[i], a[i - 1]) > hoch && unten) { unten = false; n++; } }
@@ -290,6 +297,25 @@
     let zurueck = -1; for (let i = hi; i < l.length; i++) if (a[i] < a[hi] - 0.6 * hub) { zurueck = t[i] - t[hi]; break; }
     if (zurueck >= 0 && zurueck < 330 && n >= 2) return 'mehrmals hin und her';
     return null;
+  }
+  /* Merkt sich, wo beim Werfen gestanden wird. Wer an der Scheibe Darts zieht, steht meist mehr als eine Rumpflänge weiter.
+     pruefe() liefert wie keinWurf einen Grund oder null. Fünf solche Bewegungen in Folge heißen, dass jetzt von dort geworfen wird. */
+  class Standort {
+    constructor() { this.leere(); }
+    leere() { this.l = []; this.fremd = 0; }
+    static stelle(frames, T) {
+      const o = frames.filter(f => f.L && Math.abs(f.t - T) < 500 && Math.min(f.L[11][2], f.L[12][2], f.L[23][2], f.L[24][2]) > 0.4).map(f => { const s = [(f.L[11][0] + f.L[12][0]) / 2, (f.L[11][1] + f.L[12][1]) / 2], h = [(f.L[23][0] + f.L[24][0]) / 2, (f.L[23][1] + f.L[24][1]) / 2]; return { x: (s[0] + h[0]) / 2, l: dist(s, h) }; });
+      return o.length < 4 ? null : { x: median(o.map(q => q.x)), l: median(o.map(q => q.l)) };
+    }
+    pruefe(frames, T) {
+      const o = Standort.stelle(frames, T); if (!o || this.l.length < 3) return null;
+      const x = median(this.l.map(q => q.x)), l = median(this.l.map(q => q.l)), nah = this.l.filter(q => Math.abs(q.x - x) < l);
+      if (nah.length < 3 || nah.length < 0.7 * this.l.length || o.l < 0.75 * l || o.l > 1.33 * l) return null; // kein fester Ort oder Kamera umgestellt
+      if (Math.abs(o.x - x) < 1.5 * l) return null;
+      if (++this.fremd >= 5) { this.leere(); return null; } return 'nicht an der Abwurflinie';
+    }
+    /* Gezählter Wurf. sicher: von Hand bestätigt, dann gilt der neue Ort sofort */
+    wurf(frames, T, sicher) { const o = Standort.stelle(frames, T); if (sicher && o && this.l.length && Math.abs(o.x - median(this.l.map(q => q.x))) > 1.5 * o.l) this.leere(); this.fremd = 0; if (o) this.l = [...this.l, o].slice(-9); }
   }
   /* WLAN-Kameras liefern Bilder stockend: erst eine Pause, dann mehrere auf einmal. Bilder können nur zu spät kommen, nie zu früh.
      Deshalb rücken gestaute Bilder nach vorn, bis der übliche Abstand wieder passt. Liefert eine Umrechnung alter in neue Zeit. */
@@ -326,6 +352,6 @@
     };
   }
 
-  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeWurf, keinWurf, zeitkarte, analyzeFront, jointAngle, median, mean, sd, FOREARM };
+  const api = { ARM, smoother, clean, ThrowDetector, analyzeSide, analyzeWurf, keinWurf, Standort, zeitkarte, analyzeFront, jointAngle, median, mean, sd, FOREARM };
   if (typeof module !== 'undefined') module.exports = api; else root.Analysis = api;
 })(typeof self !== 'undefined' ? self : this);

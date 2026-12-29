@@ -6,6 +6,12 @@ const lauf = (kam, puppe, ms = 20000, fehlt = 0) => async d => { const s = await
 const F = {
   normal: lauf({}, {}),
   linkshaender: async d => { const s = await auf({ datei: d, daten: daten({ personen: [{ ...PERSON, arm: 'left' }] }), puppe: { arm: 'left' } }); await start(s); await warte(s, 18000); return [s, [gut(await bilanz(s))]]; },
+  // Dieselbe Bewegung weit neben der Abwurflinie zählt nicht, nach „Doch ein Wurf“ gilt der neue Platz
+  abseits: async d => {
+    const s = await auf({ datei: d, daten: daten() }), n = () => s.p.evaluate(() => S.throws.length), r = []; await start(s); await s.p.waitForFunction(() => S.throws.length >= 4, null, { timeout: 30000 });
+    await s.p.evaluate(() => puppe({ ort: .42 })); await warte(s, 1500); const a = await n(); await warte(s, 9000); const b = await n(); if (b > a) r.push(`${b - a} von etwa 3 Würfen abseits gezählt`);
+    if (await s.p.evaluate(() => $('#doch').hidden)) r.push('Hinweis fehlt'); else { await s.p.click('#dochBtn'); await warte(s, 9500); const c = await n(); if (c < b + 3) r.push(`nach „Doch ein Wurf“ nur ${c - b} Würfe`); } return [s, r];
+  },
   bilder60: lauf({ fps: 60 }, { ms: 6 }),
   bilder15: lauf({ fps: 15, dunkel: true }, {}, 24000, 1),
   hochkant: lauf({ breite: 720, hoehe: 1280 }, {}),
@@ -47,7 +53,7 @@ const F = {
 module.exports = F;
 if (require.main === module) (async () => {
   const d = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, l = process.argv.slice(3);
-  if (l.length === 1) { try { const [s, r] = await F[l[0]](d), f = [...r.filter(Boolean), ...[...new Set(s.fehler)].filter(x => !/not focusable|requestFullscreen/.test(x)).slice(0, 6)]; await s.zu(); console.log(f.length ? 'FEHLER' : 'ok    ', l[0], f.join('\n         ')); process.exit(f.length ? 1 : 0); } catch (e) { console.log('FEHLER', l[0], e.message.slice(0, 600)); process.exit(1); } }
+  if (l.length === 1) { try { const [s, r] = await F[l[0]](d), f = [...r.filter(Boolean), ...[...new Set(s.fehler)].filter(x => !/not focusable|requestFullscreen|XNNPACK/.test(x)).slice(0, 6)]; await s.zu(); console.log(f.length ? 'FEHLER' : 'ok    ', l[0], f.join('\n         ')); process.exit(f.length ? 1 : 0); } catch (e) { console.log('FEHLER', l[0], e.message.slice(0, 600)); process.exit(1); } }
   const alle = l.length ? l : Object.keys(F).filter(n => n !== 'lange'); let k = 0, schlecht = 0;
   await Promise.all(Array.from({ length: +(process.env.PARALLEL || 3) }, async () => { while (k < alle.length) { const n = alle[k++], p = spawn(process.execPath, [__filename, d || '-', n]); let o = ''; p.stdout.on('data', x => o += x); p.stderr.on('data', x => o += x); const c = await new Promise(r => p.on('close', r)); if (c) schlecht++; process.stdout.write(o); } }));
   console.log(schlecht ? schlecht + ' FÄLLE MIT FEHLER' : 'ALLES OK'); process.exit(schlecht ? 1 : 0);

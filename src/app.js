@@ -234,7 +234,7 @@ async function startExtra(c) {
   await cam.start(c.dev); cam.onend = () => dropExtra(c.id); cam.box = box; extra.set(c.id, cam); $('#thumbs').append(box);
 }
 function dropExtra(id) { const x = extra.get(id); if (x) { x.stop(); x.box.remove(); extra.delete(id); scheibeAus(id); } }
-function stopCams() { S.running = false; S.wake?.release().catch(() => {}); S.wake = null; side.stop(); [...extra.keys()].forEach(dropExtra); $('#camBtn').textContent = 'Kameras starten'; $('#checks').replaceChildren(); lastPose = null; verlauf.leere(); runde.leere(); boegen.leere(); document.dispatchEvent(new Event('kamera')); if (S.mode === 'live') { const c = $('#cv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('#empty').hidden = false; } }
+function stopCams() { S.running = false; standort.leere(); S.wake?.release().catch(() => {}); S.wake = null; side.stop(); [...extra.keys()].forEach(dropExtra); $('#camBtn').textContent = 'Kameras starten'; $('#checks').replaceChildren(); lastPose = null; verlauf.leere(); runde.leere(); boegen.leere(); document.dispatchEvent(new Event('kamera')); if (S.mode === 'live') { const c = $('#cv'); c.getContext('2d').clearRect(0, 0, c.width, c.height); $('#empty').hidden = false; } }
 /* Bleibt das Bild der Seitenkamera weg (WLAN-Aussetzer, Handy gesperrt), verbindet sich das Programm eine Minute lang selbst neu. */
 side.onend = () => { side.letzte = -1e9; };
 let versuche = 0, verbindet = false;
@@ -283,6 +283,7 @@ function erkannt(t, r, bmp) {
 let auftrag = null;
 /* Farbiger Bogen eines Wurfs. Bilder gibt es nur ab 2 s vor dem Wurf, Körperpunkte schon früher: So fehlt auch bei langem Zielen der Anfang nicht. */
 function bogen(id, f, T, arm) { const s = spuren.get(id); if (!f.length) return; const b = Koerper.bahn([...(s?.vor || []).filter(p => p.t < f[0].t), ...f.filter(x => x.L)], arm); boegen.setze(id, b, T || Koerper.grob(b, s.t), f[0].w); }
+const standort = new Analysis.Standort(); // wo die Würfe dieser Serie im Bild stattfinden
 async function captureLive(t, arm, L) {
   const id = crypto.randomUUID(), wer = S.person, tausch = det.tausch, t0 = performance.now(), job = { ab: false }; if (auftrag) auftrag.ab = true; auftrag = job;
   wurfGemeldet(id, t); runde.neueste = id; runde.wurf(id, t, L); if (runde.ids.includes(id)) boegen.platz(id, runde.ids.length === 1); S.jobs++;
@@ -303,7 +304,13 @@ async function captureLive(t, arm, L) {
     const sp = laufspur.slice(); return Object.assign(mitSpur(l, sp, tausch), { vor: sp.filter(p => p.L && l.length && p.t < l[0].t).map(p => ({ t: l.uhr(p.t), L: tausch ? seitenTausch(p.L) : p.L })) });
   });
   // Winken, Darts reichen und Ähnliches zählt nicht. Hat die Scheibe schon einen Treffer gemeldet, war es ein Wurf.
-  haupt.nein = haupt.grund.then(g => { const w = Lernen.pruefe(id, wer, g, { arm, trigger: g.uhr(t) }, T.vorab.has(id)); if (w) { job.ab = true; wurfVerworfen(id); runde.verwerfe(id); boegen.verwerfe(id); } return w; }).catch(() => null);
+  haupt.nein = haupt.grund.then(g => {
+    const T0 = g.uhr(t), sicher = T.vorab.has(id); let w = Lernen.pruefe(id, wer, g, { arm, trigger: T0 }, sicher);
+    if (!w && !sicher && (w = standort.pruefe(g, T0))) Lernen.weg(new Set([id])); // jemand bewegt sich abseits der Abwurflinie
+    if (!w) standort.wurf(g, T0);
+    if (w) { job.ab = true; wurfVerworfen(id); runde.verwerfe(id); boegen.verwerfe(id); }
+    return w;
+  }).catch(() => null);
   haupt.fertig = Promise.all([haupt.grund, haupt.nein]).then(([g, nein]) => g.ganz || nein ? g : detectAll(g, job, tausch).catch(() => g)); haupt.fertig.catch(() => {});
   for (const c of S.cams) {
     const cam = extra.get(c.id); if (!cam || !cam.on) continue;
@@ -327,7 +334,7 @@ const DOCH = { gelernt: 'Diese Bewegung ähnelt denen, die du als Fehlwurf marki
 function nichtGezaehlt(x) { offen = x; $('#doch').firstChild.textContent = DOCH[x.nein] || 'Diese Bewegung sah nicht nach einem Wurf aus und zählt nicht. '; $('#doch').hidden = false; clearTimeout(nichtGezaehlt.uhr); nichtGezaehlt.uhr = setTimeout(dochWeg, 20000); }
 function dochWeg() { offen = null; $('#doch').hidden = true; }
 $('#dochBtn').onclick = () => {
-  const x = offen; dochWeg(); if (!x) return; Lernen.doch(x.id);
+  const x = offen; dochWeg(); if (!x) return; Lernen.doch(x.id); standort.wurf(x.g, x.trigger, true);
   queue = queue.then(async () => {
     const th = await finish(x.g, [], x.trigger, 'live', x.shot ? x.shot.blob : null, x.id, x.wer); if (!th) return;
     let i = S.throws.indexOf(th); // an die Stelle, an der er geworfen wurde
@@ -418,7 +425,7 @@ const meldePerson = detail => document.dispatchEvent(new CustomEvent('person', {
 function armNeu() { if (det.k !== Analysis.ARM[S.arm]) det.setArm(S.arm); }
 function wechseln(id, still) {
   if (S.person !== id) boegen.leere();
-  S.person = id; savePersonen(); armNeu(); S.setAim = false; S.sel = null; renderPerson(); if (R) renderCams();
+  S.person = id; savePersonen(); standort.leere(); armNeu(); S.setAim = false; S.sel = null; renderPerson(); if (R) renderCams();
   if (!still) { const l = sess(); if (l.length) select(l[l.length - 1].id); else { clipModes(false); if (S.mode === 'replay') setMode('live'); } renderAll(); }
   meldePerson();
 }
@@ -702,7 +709,7 @@ $('#aimBtn').onclick = () => { S.setAim = !S.setAim; renderHit(); };
 $('#fixHit').onclick = () => { S.fix = true; renderHit(); };
 $('#skipHit').onclick = () => { const t = pending(); if (t) { t.skip = true; save(); const n = pending(); n ? select(n.id) : renderHit(); } };
 
-function neueSerie() { dochWeg(); S.session = Date.now(); S.sel = null; S.clips.clear(); spuren.clear(); runde.leere(); boegen.leere(); clipModes(false); setMode('live'); renderAll(); }
+function neueSerie() { dochWeg(); standort.leere(); S.session = Date.now(); S.sel = null; S.clips.clear(); spuren.clear(); runde.leere(); boegen.leere(); clipModes(false); setMode('live'); renderAll(); }
 $('#vollBtn').onclick = () => exportCsv();
 function exportCsv() {
   const ids = [...new Set(S.throws.flatMap(t => Object.keys(t.m)))], n = x => x == null ? '' : typeof x === 'number' ? de(x, 2) : x;
