@@ -14,7 +14,7 @@ html = tausche(html, '<link rel="manifest" href="app.webmanifest">', '');
 html = tausche(html, '<link rel="stylesheet" href="style.css">', `<style>${lies('style.css')}</style>`);
 
 /* Hintergrundprozesse und ihre Skripte sofort lesbar, große Dateien gepackt. Lizenztexte gehören zur Weitergabe dazu. */
-const worker = ['worker.js', 'raumworker.js', 'scheibenworker.js'], skripte = new Set();
+const worker = ['worker.js', 'bildworker.js', 'raumworker.js', 'scheibenworker.js'], skripte = new Set();
 const code = Object.fromEntries(worker.map(n => { const s = lies(n).toString(); for (const m of s.matchAll(/importScripts\(([^)]*)\)/g)) for (const q of m[1].matchAll(/'([^']+)'/g)) skripte.add(q[1]); return [n, s]; }));
 skripte.add('vendor/vision_wasm_internal.js');
 code['worker.js'] = tausche(code['worker.js'], 'new URL(u, location.href).origin === location.origin', 'EIGEN(u)'); // blob:-Adressen taugen nicht als Basis

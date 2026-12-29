@@ -31,6 +31,7 @@
       <div id="doch" class="note" hidden>Diese Bewegung sah nicht nach einem Wurf aus und zählt nicht. <button id="dochBtn">Doch ein Wurf</button></div>
       <div id="prog" hidden><div class="pt"></div><div class="pb"><i></i></div><button id="cancel">Abbrechen</button></div>
     </div>
+    <div id="speicherVoll" class="note" hidden>Der Speicher des Programms ist voll, neue Würfe gehen beim Schließen verloren. Speichere deine Würfe als Tabelle und lösche danach Personen, die du nicht mehr brauchst. <button id="vollBtn">Als Tabelle speichern</button></div>
     <div id="mitHinweis" class="note" hidden>Dein Training wird als Video ohne Ton auf diesem Laptop gespeichert. Alle im Bild sind darauf zu sehen. <button id="mitOk">In Ordnung</button> <button id="mitNein">Nicht mitschneiden</button></div>
     <ul id="checks" class="checks"></ul>
     <div id="replayBar" hidden>
@@ -96,6 +97,8 @@
   <p>Der Wurf selbst dauert weniger als 150 Millisekunden. Eine Laptop-Kamera mit 30 Bildern pro Sekunde sieht davon nur 4 bis 5 Bilder. Nimm deshalb ab und zu ein Zeitlupenvideo mit 240 Bildern pro Sekunde auf, übertrag es auf den Laptop und wähl „Video öffnen“.</p>
   <h2>Deine Daten</h2>
   <p>Kamerabilder, Videos und Messwerte bleiben auf diesem Gerät. Das Programm schickt sie nie ins Internet. Nur wenn du unter „Treffer“ einen Scolia-Automaten verbindest, baut es eine Verbindung zu Scolia auf. Dorthin gehen nur deine Seriennummer und dein Zugangsschlüssel, zurück kommen deine Treffer. Liest das Programm den Scolia-Bildschirm per Kamera mit, wertet es nur das sichtbare Bild auf diesem Gerät aus und fragt nichts bei Scolia ab. Dauerhaft gespeichert werden Messwerte, Treffer, dein Trainingsplan und die Bilder deines besten und deines gemerkten Wurfs für den Vergleich. Dazu kommt der Mitschnitt des Trainings, solange er eingeschaltet ist. Unter „Mitschnitte“ siehst du ihn an, schaltest ihn ab oder löschst ihn.</p>
+  <h2>Das Programm lernt mit</h2>
+  <p>Zählt etwas als Wurf, das keiner war, klick neben dem Ergebnis auf „War kein Wurf“. Wurde ein echter Wurf aussortiert, klick auf „Doch ein Wurf“. Ab 15 Würfen und 3 markierten Fehlwürfen sortiert das Programm ähnliche Bewegungen von selbst aus, für jede Person und jeden Kameraaufbau getrennt. Je lückenloser du Fehlwürfe markierst, desto besser klappt das. Den Stand siehst du unter „Personen“, dort setzt du das Gelernte auch zurück. Es bleibt auf diesem Gerät.</p>
   <h2>Mehrere Personen</h2>
   <p>Leg unter „Personen“ für jede Person ein Profil mit Wurfarm und Körpergröße an. Wähl oben aus, wer wirft, bevor geworfen wird. War die falsche Person gewählt, änderst du das neben dem Ergebnis unter „Geworfen von“.</p>
   <h2>Was das Programm nicht messen kann</h2>
@@ -146,6 +149,8 @@
   <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Endgültig löschen</button></div>
 </form></dialog>
 
+<dialog id="zweitDlg"><h2>Schon geöffnet</h2><p>Das Programm läuft schon in einem anderen Fenster. Mach dort weiter. Schließt du das andere Fenster, startet es hier von selbst.</p></dialog>
+
 <dialog id="vidDlg"><form method="dialog">
   <h2>Video auswerten</h2><p id="vidInfo"></p>
   <fieldset><legend>Wie läuft das Video beim Abspielen?</legend>
@@ -155,5 +160,5 @@
   <p id="vidFps"></p>
   <div class="row"><button value="no">Abbrechen</button><button value="ok" class="primary">Auswerten</button></div>
 </form></dialog>
-<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="tagesrechnung.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="koerper.js"></script><script src="app.js"></script><script src="raumabgleich.js"></script><script src="entwicklung.js"></script><script src="tagesanalyse.js"></script><script src="vergleich-ansicht.js"></script><script src="schirmui.js"></script><script src="trefferui.js"></script><script src="mitschnitt.js"></script>
+<script src="analysis.js"></script><script src="regeln.js"></script><script src="checks.js"></script><script src="fortschritt.js"></script><script src="training.js"></script><script src="tagesrechnung.js"></script><script src="vergleich.js"></script><script src="scheibe.js"></script><script src="treffer.js"></script><script src="koerper.js"></script><script src="lernen.js"></script><script src="app.js"></script><script src="lernspeicher.js"></script><script src="raumabgleich.js"></script><script src="entwicklung.js"></script><script src="tagesanalyse.js"></script><script src="vergleich-ansicht.js"></script><script src="schirmui.js"></script><script src="trefferui.js"></script><script src="mitschnitt.js"></script>
 </body></html>

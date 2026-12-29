@@ -41,8 +41,9 @@ const FAELLE = {
   'gut, 30 Bilder/s': {}, 'gut, 60 Bilder/s': { fps: 60 }, 'dunkel, 15 Bilder/s': { fps: 15, wisch: .5 }, 'schräg 25 Grad': { gier: 25 }, 'schräg 40 Grad': { gier: 40 }, 'schräg -40 Grad': { gier: -40 },
   'Hand verwischt': { wisch: .7 }, 'oft falsch erkannt': { falsch: .12, weg: .08 }, 'kaum gezielt': { ziel: [0, 120] }, 'zwei Probeschwünge': { probe: 2 }, 'klein im Bild': { px: 1 }, 'Handy über WLAN': { wlan: 1 }, 'Handy, WLAN stockt oft': { wlan: 2, wisch: .4 }, 'alles zusammen': { fps: 20, gier: 30, wisch: .5, falsch: .08, weg: .06, ziel: [50, 400], probe: 1, huefte: .2, px: 1.6 }
 };
+const DIREKT = require.main === module; // sonst nur die nachgestellten Bewegungen für andere Tests
 const N = +(process.env.N || 80); const SUMME = []; let fails = 0; const gruende = {};
-for (const [n, x] of Object.entries(FAELLE)) {
+if (DIREKT) for (const [n, x] of Object.entries(FAELLE)) {
   const c = { fps: 30, gier: 8, wisch: .25, falsch: .02, weg: .01, ziel: [250, 1200], probe: 0, huefte: .9, px: 3, ...x }; let da = 0, voll = 0, teil = 0, ohne = 0, doppelt = 0, rel = [], verworfen = 0; const warum = {};
   for (let i = 0; i < N; i++) {
     const s = szene({ ...c, spiegel: i % 2 ? 1 : -1 }), d = new A.ThrowDetector('right'); let hit = null, k = 0;
@@ -68,7 +69,7 @@ const v = von, KEINE = {
   'zeigen': () => [[v(80, 110), v(-40, 0), 400], [v(155, 172), v(-5, 15), v(300, 550)], [165, 5, 900]],
   'jubeln': () => { const l = [[v(60, 90), v(0, 40), 300]]; for (let i = 0; i < 3; i++) l.push([v(60, 90), v(-30, 0), 170], [v(120, 150), v(30, 60), 170]); return l; }
 };
-for (const [n, mach] of Object.entries(KEINE)) for (const [art, x] of [['', {}], [', Handy über WLAN', { wlan: 1, wisch: .3 }]]) {
+if (DIREKT) for (const [n, mach] of Object.entries(KEINE)) for (const [art, x] of [['', {}], [', Handy über WLAN', { wlan: 1, wisch: .3 }]]) {
   const c = { fps: 30, gier: 8, wisch: .1, falsch: .02, weg: .01, huefte: .9, px: 3, ...x }; let gem = 0, zaehlt = 0;
   for (let i = 0; i < N; i++) {
     const w = [[0, 165], [600, 165]], o = [[0, -80], [600, -80]]; let t = 600; for (const [a, b, d] of mach()) { t += d; w.push([t, a]); o.push([t, b]); } t += 500; w.push([t, 165]); o.push([t, -80]);
@@ -79,6 +80,9 @@ for (const [n, mach] of Object.entries(KEINE)) for (const [art, x] of [['', {}],
   if (/winken|jubeln/.test(n) && zaehlt > .3 * N) { fails++; }
   console.log('     ', (n + art).padEnd(46), `gemeldet ${Math.round(100 * gem / N)} %, als Wurf gezählt ${Math.round(100 * zaehlt / N)} %`); SUMME.push(zaehlt / N);
 }
+module.exports = { film, KEINE, FAELLE, von, gs, rnd };
+if (DIREKT) {
 console.log('      Falsche Würfe im Mittel', Math.round(100 * A.mean(SUMME)), '%');
 if (process.env.NURZAHLEN) console.log(gruende);
 console.log(fails ? fails + ' FEHLER' : 'ALLES OK'); process.exit(fails ? 1 : 0);
+}

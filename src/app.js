@@ -1,11 +1,19 @@
 'use strict';
 const $ = s => document.querySelector(s), el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === 'on' ? e.addEventListener('click', v) : n in e ? e[n] = v : e.setAttribute(n, v); e.append(...k.filter(x => x != null)); return e; };
 const de = Checks.de, sleep = ms => new Promise(r => setTimeout(r, ms));
-const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => sichern(() => localStorage.setItem(k, JSON.stringify(v))) };
+/* Beschädigte oder sehr alte Einträge dürfen den Start nicht verhindern. Was nicht lesbar ist, bleibt unter „kaputt-…“ liegen. */
+const objekt = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function liste(k, ok) {
+  const roh = localStorage.getItem(k); if (roh == null) return []; let l = null; try { l = JSON.parse(roh); } catch { /* unlesbar */ }
+  const gut = Array.isArray(l) ? l.filter(x => objekt(x) && ok(x)) : []; if (!Array.isArray(l) || gut.length < l.length) try { localStorage.setItem('kaputt-' + k, roh); } catch { /* kein Platz */ }
+  return gut;
+}
+const ZIEL = () => ({ x: 0, y: 103, name: 'Triple 20' });
 const S = {
-  voice: store.get('voice', { mode: 'an', name: '', rate: 1 }),
-  personen: store.get('personen', []), person: store.get('person', null), // Arm, Größe und Ziel siehe Personen
-  throws: store.get('throws', []), session: Date.now(), clips: new Map(), sel: null, mode: 'live', running: false, jobs: 0, t: 0, playing: false, setAim: false
+  voice: { mode: 'an', name: '', rate: 1, ...store.get('voice', {}) },
+  personen: liste('personen', p => p.id != null).map(p => ({ ...p, name: String(p.name || 'Person'), arm: p.arm === 'left' ? 'left' : 'right', height: p.height > 0 ? p.height : 178, aim: objekt(p.aim) ? p.aim : ZIEL() })), person: store.get('person', null), // Arm, Größe und Ziel siehe Personen
+  throws: liste('throws', t => t.id != null && objekt(t.m) && t.time > 0).map(t => ({ session: 0, src: 'live', arm: 'right', h: 178, q: 'niedrig', nr: 1, fps: 0, ...t, warn: Array.isArray(t.warn) ? t.warn : [] })), session: Date.now(), clips: new Map(), sel: null, mode: 'live', running: false, jobs: 0, t: 0, playing: false, setAim: false
 };
 if (S.voice.mode === 'serie' || S.voice.mode === 'wurf') S.voice.mode = 'an'; // frühere Einstellungen mit Tipps
 let R = null, POS = null;
@@ -14,19 +22,33 @@ function save() {
   const n = {}; let k = 5000;
   const keep = [...S.throws].reverse().filter(t => (n[t.p] = (n[t.p] || 0) + 1) <= 2000 && k-- > 0).reverse();
   if (keep.length < S.throws.length) S.throws = keep;
-  sichern(() => localStorage.setItem('throws', JSON.stringify(S.throws, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toFixed(3) : v)));
+  // Geschrieben wird in der nächsten ruhigen Pause, spätestens nach einer Sekunde. Bei vielen Würfen dauert das länger als ein Kamerabild.
+  save.offen ||= requestIdleCallback(schreibe, { timeout: 1000 });
   document.dispatchEvent(new Event('wuerfe'));
 }
-function sichern(f) { try { f(); } catch { say('Der Speicher des Programms ist voll. Lösche alte Personen oder speichere die Würfe als Tabelle.'); } }
+function schreibe() {
+  if (!save.offen) return; cancelIdleCallback(save.offen); save.offen = 0;
+  sichern(() => localStorage.setItem('throws', JSON.stringify(S.throws, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? +v.toFixed(3) : v)), true);
+}
+addEventListener('pagehide', schreibe); document.addEventListener('visibilitychange', () => { if (document.hidden) schreibe(); });
+function sichern(f, wuerfe) { // Der Hinweis verschwindet erst, wenn die Würfe selbst wieder gespeichert sind
+  if (sichern.fremd) return; // ein zweites Fenster darf die Würfe des ersten nicht überschreiben
+  try { f(); if (wuerfe && sichern.voll) $('#speicherVoll').hidden = !(sichern.voll = false); } catch { sichern.voll = true; $('#speicherVoll').hidden = false; }
+}
+/* Nur ein Fenster darf offen sein, sonst überschreiben sich beide gegenseitig die Würfe. Geht das andere zu, startet dieses von selbst. */
+{
+  let mein = !navigator.locks; navigator.locks?.request('dartwurf-analysator', () => { mein = true; if (sichern.fremd) location.reload(); return new Promise(() => {}); }).catch(() => { mein = true; });
+  setTimeout(() => { if (mein) return; sichern.fremd = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); const d = $('#zweitDlg'); d.oncancel = e => e.preventDefault(); d.showModal(); }, 1500); // beim Neuladen gibt die alte Seite die Sperre kurz danach frei
+}
 
 /* ---------- Personen: jede hat ein eigenes Profil, S.arm, S.height und S.aim gehören zur aktiven Person ---------- */
 const person = id => S.personen.find(p => p.id === id), ich = () => person(S.person);
 const savePersonen = () => sichern(() => { store.set('personen', S.personen); store.set('person', S.person); });
-const neuePerson = d => ({ id: crypto.randomUUID(), name: 'Person ' + (S.personen.length + 1), arm: 'right', height: 178, aim: { x: 0, y: 103, name: 'Triple 20' }, angelegt: Date.now(), ...d });
+const neuePerson = d => ({ id: crypto.randomUUID(), name: 'Person ' + (S.personen.length + 1), arm: 'right', height: 178, aim: ZIEL(), angelegt: Date.now(), ...d });
 for (const [k, f] of [['arm', 'arm'], ['height', 'height'], ['aim', 'aim']]) Object.defineProperty(S, k, { get: () => ich()[f], set: v => { ich()[f] = v; savePersonen(); } });
 S.erststart = !S.personen.length;
 if (S.erststart) { // Einstellungen und Würfe aus der Zeit vor den Profilen gehören der ersten Person
-  const p = neuePerson({ arm: store.get('arm', 'right'), height: store.get('height', 178), aim: store.get('aim', { x: 0, y: 103, name: 'Triple 20' }) });
+  const p = neuePerson({ arm: store.get('arm', 'right'), height: store.get('height', 178), aim: store.get('aim', ZIEL()) });
   S.personen.push(p); S.person = p.id; S.throws.forEach(t => { t.p = p.id; }); save(); savePersonen(); ['arm', 'height', 'aim'].forEach(k => localStorage.removeItem(k));
 }
 if (!ich()) S.person = S.personen[0].id;
@@ -39,10 +61,14 @@ const personThrows = () => S.throws.filter(t => t.p === S.person);
 
 /* ---------- Erkennung in zwei Hintergrundprozessen: schnell für live, genau für die Auswertung ---------- */
 class Pose {
-  constructor(model, mode) { this.model = model; this.w = new Worker('worker.js'); this.n = 0; this.p = new Map(); this.w.onmessage = e => { const q = this.p.get(e.data.id); this.p.delete(e.data.id); e.data.err ? q[1](new Error(e.data.err)) : q[0](e.data.ok); }; this.w.onerror = e => { for (const q of this.p.values()) q[1](new Error(e.message)); this.p.clear(); }; this.ready = this.call({ cmd: 'init', model, mode }).then(o => { this.ort = o.name; return o.ort; }); }
+  constructor(model, mode) { this.model = model; this.w = new Worker('worker.js'); this.n = 0; this.p = new Map(); this.w.onmessage = e => { const q = this.p.get(e.data.id); if (!q) return; this.p.delete(e.data.id); e.data.err ? q[1](new Error(e.data.err)) : q[0](e.data.ok); }; this.w.onerror = e => { for (const q of this.p.values()) q[1](new Error(e.message)); this.p.clear(); }; this.ready = this.call({ cmd: 'init', model, mode }).then(o => { this.ort = o.name; return o.ort; }); }
   call(m, tr) { return new Promise((a, b) => { m.id = ++this.n; this.p.set(m.id, [a, b]); this.w.postMessage(m, tr || []); }); }
   async reset() { await this.ready; return this.call({ cmd: 'reset' }); }
-  async detect(bmp, ts) { await this.ready; return this.call({ cmd: 'detect', bmp, ts }, [bmp]); }
+  /* Antwortet die Grafikkarte gar nicht mehr, wartet das Programm nicht ewig. tot: Dieser Prozess wird ersetzt. Beim ersten Bild mit Person übersetzt der Treiber das Modell noch, das darf dauern. */
+  async detect(bmp, ts) {
+    await this.ready; let uhr; const r = this.call({ cmd: 'detect', bmp, ts }, [bmp]), id = this.n;
+    try { return await Promise.race([r, new Promise((_, b) => { uhr = setTimeout(() => { this.tot = true; this.p.delete(id); b(new Error('keine Antwort')); }, this.warm ? 8000 : 25000); })]).then(o => { if (o.L) this.warm = true; return o; }); } finally { clearTimeout(uhr); }
+  }
 }
 let live;
 /* Die laufende Erkennung nutzt das genaue Modell, solange der Rechner damit jedes Kamerabild schafft. Sonst wechselt sie von selbst zum schnelleren. */
@@ -65,7 +91,7 @@ const fein = {
   modell: store.get('fein2', 'heavy'), alle: [], frei: [], warten: [], langsam: 0,
   neu() { const p = new Pose(this.modell, 'FEIN'); this.alle.push(p); p.ready.then(() => this.gib(p), () => { this.alle = this.alle.filter(x => x !== p); }); return p.ready; },
   start() { return this.erst ||= this.neu().then(ort => { if (ort !== 'CPU' && extra.size) this.neu().catch(() => {}); return ort; }).catch(e => { this.erst = null; throw e; }); },
-  gib(p) { if (p.model !== this.modell) { p.w.terminate(); this.alle = this.alle.filter(x => x !== p); this.neu().catch(() => {}); return; } const w = this.warten.shift(); w ? w(p) : this.frei.push(p); },
+  gib(p) { if (p.tot || p.model !== this.modell) { p.w.terminate(); this.alle = this.alle.filter(x => x !== p); this.neu().catch(() => {}); return; } const w = this.warten.shift(); w ? w(p) : this.frei.push(p); },
   async nimm() { await this.start(); const p = this.frei.shift(); return p || new Promise(r => this.warten.push(r)); },
   /* Auf langsamen Rechnern dauerhaft auf das kleinere Modell wechseln. Erst nach zwei langsamen Würfen, damit ein kurzer Aussetzer nicht zählt. */
   tempo(ms) { this.langsam = ms > 110 ? this.langsam + 1 : 0; if (this.modell === 'heavy' && this.langsam >= 2) { this.modell = 'full'; store.set('fein2', 'full'); this.frei.splice(0).forEach(p => this.gib(p)); } }
@@ -92,7 +118,7 @@ const seitenTausch = L => { if (!L) return L; const o = [...L]; for (const [a, b
 /* ---------- Kamera mit Ringpuffer ---------- */
 const KEEP = 2900;
 class Cam {
-  constructor(video, width, fps, keep = KEEP) { this.keep = keep; this.v = video; this.width = width; this.want = fps; this.ring = []; this.on = false; this.onframe = null; }
+  constructor(video, width, fps, keep = KEEP) { this.keep = keep; this.v = video; this.width = width; this.want = fps; this.ring = []; this.on = false; this.onframe = null; this.warten = new Map(); this.selbst = false; }
   async start(id, strom = null) { // strom: schon freigegebener Bildschirm statt Kamera
     this.stop();
     const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: this.want } };
@@ -100,49 +126,69 @@ class Cam {
     this.track = this.stream.getVideoTracks()[0];
     this.track.addEventListener('ended', () => { if (this.on) { this.stop(); this.onend && this.onend(); } });
     this.v.srcObject = this.stream; await this.v.play();
-    this.on = true; this.letzte = performance.now(); const run = this.run = {}; this.ring = [];
+    this.on = true; this.uhr = 0; this.letzte = performance.now(); const run = this.run = {}; this.ring = []; this.fest = -1e9;
     const step = async (now, meta) => {
       if (!this.on || this.run !== run) return;
       this.letzte = performance.now();
       this.v.requestVideoFrameCallback(step);
-      const t = meta.captureTime ?? now;
+      /* Manche Handykameras stempeln ihre Bilder mit einer eigenen Uhr. Passt sie nicht zur Uhr des Rechners, wird sie umgerechnet. */
+      let t = (meta.captureTime ?? now) + this.uhr; const alter = this.letzte - t; if (alter < -100 || alter > 5000) { this.uhr += alter; t += alter; }
       const w = Math.min(this.width, this.v.videoWidth), h = Math.round(w * this.v.videoHeight / this.v.videoWidth);
       try {
-        const bmp = await createImageBitmap(this.v, { resizeWidth: w, resizeHeight: h });
-        if (!this.on || this.run !== run) return bmp.close();
-        const last = this.ring[this.ring.length - 1];
-        if (last && t <= last.t) return bmp.close();
-        if (last && t - last.t < 250 && this.gleich(bmp)) return bmp.close();
+        const x = await this.verkleinern(t, w, h); if (!x) return;
+        const { bmp } = x, last = this.ring[this.ring.length - 1];
+        if (!this.on || this.run !== run || (last && (t <= last.t || (x.doppelt && t - last.t < 250)))) return bmp.close();
         this.ring.push({ t, bmp });
-        while (this.ring.length && t - this.ring[0].t > this.keep) this.ring.shift().bmp.close();
+        while (this.ring.length && t - this.ring[0].t > this.keep) this.ring.shift().bmp?.close();
+        this.ausduennen(t);
         this.onframe && this.onframe(t, bmp);
       } catch { /* einzelnes Bild verloren */ }
     };
     this.v.requestVideoFrameCallback(step);
   }
-  /* Handykameras über WLAN liefern oft dasselbe Bild mehrmals. Das sähe aus, als stünde die Hand mitten im Wurf still. */
-  gleich(bmp) {
-    const c = this.klein ||= new OffscreenCanvas(80, 45), x = this.kx ||= c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'medium'; x.drawImage(bmp, 0, 0, 80, 45);
-    const d = new Uint32Array(x.getImageData(0, 0, 80, 45).data.buffer), v = this.vor; this.vor = d; return !!v && d.every((q, i) => q === v[i]);
+  /* Verkleinert das aktuelle Bild im Hintergrund. Handykameras über WLAN liefern oft dasselbe Bild mehrmals (doppelt).
+     Das sähe aus, als stünde die Hand mitten im Wurf still. Geht der Hintergrundprozess nicht, macht es der Hauptprozess selbst. */
+  async verkleinern(t, w, h) {
+    if (!this.selbst) {
+      if (this.warten.size > 10) { // weit im Rückstand: lieber ein Bild auslassen, als der Kamera den Speicher zu nehmen
+        if (performance.now() - this.antwort > 2000) { this.selbst = true; this.helferAus(); } // antwortet gar nicht mehr
+        return null;
+      }
+      let bild = null; try { this.bw ||= this.helfer(); bild = new VideoFrame(this.v); } catch { this.selbst = true; }
+      if (bild) try { const id = ++this.nr; return await new Promise((a, b) => { this.warten.set(id, [a, b]); this.bw.postMessage({ id, t, bild, w, h, pruefen: true }, [bild]); }); } catch (e) { if (this.on) console.warn('Bilder im Hintergrund:', e.message); return null; }
+    }
+    return { bmp: await createImageBitmap(this.v, { resizeWidth: w, resizeHeight: h }), doppelt: false };
+  }
+  helfer() {
+    const w = new Worker('bildworker.js'); this.nr = 0; this.fehl = 0; this.antwort = performance.now();
+    const aus = () => { this.selbst = true; this.helferAus(); };
+    w.onmessage = ({ data: d }) => { this.antwort = performance.now(); const q = this.warten.get(d.id); this.warten.delete(d.id); if (!q) return d.bmp?.close(); if (d.err) { q[1](new Error(d.err)); if (++this.fehl > 5) aus(); } else { this.fehl = 0; q[0](d); } };
+    w.onerror = aus; return w;
+  }
+  helferAus() { this.bw?.terminate(); this.bw = null; const l = [...this.warten.values()]; this.warten.clear(); for (const q of l) q[1](new Error('beendet')); }
+  /* Vom älteren Teil des Vorrats braucht grab() nur etwa 15 Bilder/s. Der Rest gibt seinen Speicher frei, die Zeitpunkte bleiben für die Uhr. */
+  ausduennen(t) {
+    if (this.keep < KEEP) return; const alt = t - this.keep + 1100;
+    for (const f of this.ring) { if (f.t > alt) break; if (f.fest || !f.bmp) continue; if (f.t - this.fest < 60) { f.bmp.close(); f.bmp = null; } else { f.fest = true; this.fest = f.t; } }
   }
   get fps() { const r = this.ring.slice(-40); return r.length > 5 ? 1000 * (r.length - 1) / (r[r.length - 1].t - r[0].t) : 0; }
   /* Bilder eines Zeitraums als JPEG sichern. So belegt auch eine lange Warteschlange kaum Speicher.
      Vor dem schnellen Teil reichen etwa 15 Bilder/s. */
-  async grab(a, b, dense = a, ende = Infinity) {
-    let last = -1e9; // nach dem Wurf (ende) genügen etwa 30 Bilder/s
-    const pickd = this.ring.filter(f => { if (f.t < a || f.t > b || (f.t < dense && f.t - last < 60) || (f.t > ende && f.t - last < 30)) return false; last = f.t; return true; });
+  async grab(a, b, dense = a, ende = Infinity, merk = { last: -1e9 }) { // merk: zuletzt gesichertes Bild, wenn in Teilen gesichert wird
+    // nach dem Wurf (ende) genügen etwa 30 Bilder/s
+    const pickd = this.ring.filter(f => { if (!f.bmp || f.t < a || f.t > b || (f.t < dense && f.t - merk.last < 60) || (f.t > ende && f.t - merk.last < 30)) return false; merk.last = f.t; return true; });
     const copies = await Promise.all(pickd.map(async f => ({ t: f.t, bmp: await createImageBitmap(f.bmp) })));
     const out = [];
     for (const f of copies) { out.push({ t: f.t, blob: await jpeg(f.bmp) }); f.bmp.close(); }
     return out;
   }
-  stop() { this.on = false; this.stream && this.stream.getTracks().forEach(t => t.stop()); this.stream = null; this.v.srcObject = null; this.ring.forEach(f => f.bmp.close()); this.ring = []; }
+  stop() { this.on = false; this.stream && this.stream.getTracks().forEach(t => t.stop()); this.stream = null; this.v.srcObject = null; this.helferAus(); this.ring.forEach(f => f.bmp?.close()); this.ring = []; }
   get id() { return this.track && this.track.getSettings().deviceId; }
 }
 /* Kameras als freie Liste: jede hat ein Gerät und eine Position. Nur die Seitenansicht erkennt Würfe. */
 const side = new Cam($('#vSide'), 800, 60), extra = new Map(); // extra: Kennung -> Cam
 let det = new Wurfmelder(S.arm), lastPose = null, lastCheck = 0, flash = 0, devices = [];
-S.cams = store.get('cams', [{ id: 'k1', dev: '', pos: 'seite_wurfarm' }]);
+S.cams = liste('cams', c => c.id != null && c.pos).map(c => ({ ...c, dev: c.dev || '' })); if (!S.cams.length) S.cams = [{ id: 'k1', dev: '', pos: 'seite_wurfarm' }];
 const saveCams = () => store.set('cams', S.cams);
 const posOf = id => POS.positionen.find(p => p.id === id);
 /* Freie Position: Messgrößen der nächsten festen Position, wenn die Blickrichtung höchstens 15 Grad abweicht */
@@ -167,9 +213,9 @@ async function startCams() {
   if (!m) { say('Keine Kamera steht seitlich am Wurfarm. Wähle unter „Kameras“ für eine Kamera die Position „Seite (Wurfarm)“.'); return; }
   $('#camBtn').disabled = true; say(IM_BROWSER && !store.get('geladen', false) ? 'Erkennung wird einmalig geladen, etwa 55 MB …' : 'Kamera und Erkennung starten …');
   try {
-    await side.start(m.dev); await listDevices();
+    const bereit = poses(); bereit.catch(() => {}); await side.start(m.dev); await listDevices();
     if (!m.dev) { m.dev = side.id; saveCams(); }
-    await poses(); store.set('geladen', true);
+    await bereit; store.set('geladen', true);
     S.running = true; navigator.wakeLock?.request('screen').then(l => { S.wake = l; }, () => {}); $('#camBtn').textContent = 'Kameras stoppen'; $('#empty').hidden = true; setMode('live'); if (S.voice.mode === 'an') speak('Kamera bereit. Du kannst werfen.');
     const bad = [];
     for (const c of S.cams) if (c !== m) { try { await startExtra(c); } catch (e) { c.err = camError(e); bad.push(camName(c) + ': ' + c.err); } }
@@ -222,7 +268,8 @@ async function pumpe() {
 }
 /* Fällt die Erkennung aus, zum Beispiel weil Windows die Grafikkarte zurücksetzt, startet sie nach drei Fehlern von selbst neu. */
 let pannen = 0;
-async function neustart() { if (++pannen < 3) return; pannen = 0; try { const alt = live; live = await ladeLive(alt.model); alt.w.terminate(); say('Die Erkennung wurde neu gestartet.'); } catch (e) { say('Die Erkennung startet nicht: ' + e.message); await sleep(2000); } }
+const melde = x => { S.miss = performance.now(); S.missText = x; say(x); }; // bleibt 5 Sekunden stehen, auch über dem Livebild
+async function neustart() { if (++pannen < 3 && !live.tot) return; pannen = 0; try { const alt = live; live = await ladeLive(alt.model); alt.w.terminate(); schlange.splice(0).forEach(x => x.bild.then(b => b.close(), () => {})); melde('Die Erkennung wurde neu gestartet.'); } catch (e) { say('Die Erkennung startet nicht: ' + e.message); await sleep(2000); } }
 function erkannt(t, r, bmp) {
   pannen = 0; live.dauer = live.dauer ? live.dauer * 0.9 + r.ms * 0.1 : r.ms; liveTempo(r);
   laufspur.push({ t, L: r.L, w: r.w, h: r.h }); while (t - laufspur[0].t > 5000) laufspur.shift();
@@ -240,18 +287,23 @@ async function captureLive(t, arm, L) {
   const id = crypto.randomUUID(), wer = S.person, tausch = det.tausch, t0 = performance.now(), job = { ab: false }; if (auftrag) auftrag.ab = true; auftrag = job;
   wurfGemeldet(id, t); runde.neueste = id; runde.wurf(id, t, L); if (runde.ids.includes(id)) boegen.platz(id, runde.ids.length === 1); S.jobs++;
   const a = t - 2000, b = t + 850;
-  const bilder = async (cam, d) => { // in zwei Teilen, damit der Vorrat der Kamera sicher reicht
-    const mitte = cam.ring.length ? cam.ring[cam.ring.length - 1].t : t, eins = cam.grab(a + d, mitte, t + d - 750, t + d + 350);
-    await sleep(Math.max(0, b + d - performance.now()) + 60); const uhr = Analysis.zeitkarte(cam.ring.filter(f => f.t > a + d - 100 && f.t < b + d + 100).map(f => f.t)), zwei = await cam.grab(mitte + 0.01, b + d, t + d - 750, t + d + 350);
-    return Object.assign([...await eins, ...zwei], { uhr });
+  const bilder = async (cam, d) => { // in Teilen: So reicht der Vorrat der Kamera sicher, und am Ende ist fast alles schon gepackt
+    const teile = [], merk = { last: -1e9 }; let bis = a + d;
+    const hole = ende => { const n = cam.ring.length ? Math.min(ende, cam.ring[cam.ring.length - 1].t) : bis; if (n < bis) return; teile.push(cam.grab(bis, n, t + d - 750, t + d + 350, merk)); bis = n + 0.01; };
+    hole(b + d); while (performance.now() < b + d - 250) { await sleep(200); hole(b + d); }
+    await sleep(Math.max(0, b + d - performance.now()) + 60);
+    for (let i = 0; i < 50 && cam.on && cam.ring.length && cam.ring[cam.ring.length - 1].t < b + d; i++) await sleep(30); // Bild kommt mit Verspätung
+    hole(b + d);
+    const uhr = Analysis.zeitkarte(cam.ring.filter(f => f.t > a + d - 100 && f.t < b + d + 100).map(f => f.t));
+    return Object.assign((await Promise.all(teile)).flat(), { uhr });
   };
   const haupt = {}, ex = [], shots = [];
   haupt.grund = bilder(side, 0).then(async l => {
-    for (let i = 0; i < 40 && schlange.length && schlange[0].t < b; i++) await sleep(10); // Rückstand der laufenden Erkennung abwarten
+    const ende = l.length ? l[l.length - 1].t : 0; for (let i = 0; i < 40 && S.running && (schlange.length && schlange[0].t < b || pumpt && laufspur[laufspur.length - 1]?.t < ende); i++) await sleep(10); // Rückstand der laufenden Erkennung abwarten
     const sp = laufspur.slice(); return Object.assign(mitSpur(l, sp, tausch), { vor: sp.filter(p => p.L && l.length && p.t < l[0].t).map(p => ({ t: l.uhr(p.t), L: tausch ? seitenTausch(p.L) : p.L })) });
   });
   // Winken, Darts reichen und Ähnliches zählt nicht. Hat die Scheibe schon einen Treffer gemeldet, war es ein Wurf.
-  haupt.nein = haupt.grund.then(g => { const w = T.vorab.has(id) ? null : Analysis.keinWurf(g, { arm, trigger: g.uhr(t) }); if (w) { job.ab = true; wurfVerworfen(id); runde.verwerfe(id); boegen.verwerfe(id); } return w; }).catch(() => null);
+  haupt.nein = haupt.grund.then(g => { const w = Lernen.pruefe(id, wer, g, { arm, trigger: g.uhr(t) }, T.vorab.has(id)); if (w) { job.ab = true; wurfVerworfen(id); runde.verwerfe(id); boegen.verwerfe(id); } return w; }).catch(() => null);
   haupt.fertig = Promise.all([haupt.grund, haupt.nein]).then(([g, nein]) => g.ganz || nein ? g : detectAll(g, job, tausch).catch(() => g)); haupt.fertig.catch(() => {});
   for (const c of S.cams) {
     const cam = extra.get(c.id); if (!cam || !cam.on) continue;
@@ -264,17 +316,18 @@ async function captureLive(t, arm, L) {
   let th = null;
   await (queue = queue.then(async () => {
     const g = await haupt.grund, shot = (await Promise.all(shots)).filter(Boolean).pop();
-    if (await haupt.nein) return nichtGezaehlt({ id, t, wer, arm, g, trigger: g.uhr(t), shot });
+    const nein = await haupt.nein; if (nein) return nichtGezaehlt({ nein, id, t, wer, arm, g, trigger: g.uhr(t), shot });
     th = await finish(g, [], g.uhr(t), 'live', shot ? shot.blob : null, id, wer); S.dauer = performance.now() - t0;
   }).catch(e => { say('Auswertung fehlgeschlagen: ' + e.message); }).finally(() => { S.jobs--; if (!th) wurfVerworfen(id); }));
   if (th) try { const [sf, v] = await Promise.all([haupt.fertig, Promise.all(ex)]); await nachtragen(th, sf, v.filter(x => x && x.frames.ganz)); } catch (e) { console.warn('Genaue Auswertung:', e.message); }
 }
 /* Aussortierte Bewegung: 20 Sekunden lang lässt sie sich mit einem Klick doch noch als Wurf eintragen, mit denselben Bildern. */
 let offen = null;
-function nichtGezaehlt(x) { offen = x; $('#doch').hidden = false; clearTimeout(nichtGezaehlt.uhr); nichtGezaehlt.uhr = setTimeout(dochWeg, 20000); }
+const DOCH = { gelernt: 'Diese Bewegung ähnelt denen, die du als Fehlwurf markiert hast, und zählt nicht. ', hand: 'Als Fehlwurf gemerkt. ' };
+function nichtGezaehlt(x) { offen = x; $('#doch').firstChild.textContent = DOCH[x.nein] || 'Diese Bewegung sah nicht nach einem Wurf aus und zählt nicht. '; $('#doch').hidden = false; clearTimeout(nichtGezaehlt.uhr); nichtGezaehlt.uhr = setTimeout(dochWeg, 20000); }
 function dochWeg() { offen = null; $('#doch').hidden = true; }
 $('#dochBtn').onclick = () => {
-  const x = offen; dochWeg(); if (!x) return;
+  const x = offen; dochWeg(); if (!x) return; Lernen.doch(x.id);
   queue = queue.then(async () => {
     const th = await finish(x.g, [], x.trigger, 'live', x.shot ? x.shot.blob : null, x.id, x.wer); if (!th) return;
     let i = S.throws.indexOf(th); // an die Stelle, an der er geworfen wurde
@@ -322,7 +375,7 @@ const LATERAL = ['hinten', 'vorne', 'oben']; // Reihenfolge = Vorrang für seitl
 function ausschnitt(sf, r, arm) { const a = Math.min(r.t.aim - 350, Koerper.ganze(Koerper.bahn(sf.filter(f => f.L), arm), r.t).von - 40); return sf.filter(x => x.t >= a); }
 async function finish(sf, views, trigger, src, board, id = crypto.randomUUID(), wer = S.person) {
   const P = person(wer) || ich(), arm = P.arm, r = Analysis.analyzeWurf(sf, { arm, height: P.height, trigger });
-  if (r.error) { S.miss = performance.now(); S.missText = 'Wurf nicht auswertbar: ' + r.error; say(S.missText); return null; }
+  if (r.error) { melde('Wurf nicht auswertbar: ' + r.error); return null; }
   const now = src === 'live' ? performance.timeOrigin + r.t.release : Date.now();
   const th = { id, time: now, rel: r.t.release, session: S.session, src, arm, h: P.height, q: r.quality, warn: r.warn, nr: 1, m: {}, p: P.id }, bild = ausschnitt(sf, r, arm);
   S.clips.set(th.id, { frames: bild, r, board, trigger, roh: { sf, views }, views: [] });
@@ -354,12 +407,12 @@ function zaehlen(ab) {
 
 /* Wurf von Hand einer anderen Person geben. Ziel, Arm und Größe gelten dann von ihr. */
 function zuordnen(th, id) {
-  const P = person(id); th.p = id; if (th.hit) { th.hit.dx = th.hit.x - P.aim.x; th.hit.dy = th.hit.y - P.aim.y; }
+  const P = person(id); th.p = id; Lernen.gehoert(th.id, id); if (th.hit) { th.hit.dx = th.hit.x - P.aim.x; th.hit.dy = th.hit.y - P.aim.y; }
   messen(th); zaehlen(S.throws.indexOf(th)); save();
   if (id !== S.person) wechseln(id, true);
   select(th.id, th.src !== 'live'); announce(th);
 }
-function loeschen(l) { const w = new Set(l); l.forEach(t => { S.clips.delete(t.id); spuren.delete(t.id); runde.verwerfe(t.id); boegen.verwerfe(t.id); }); S.throws = S.throws.filter(t => !w.has(t)); save(); }
+function loeschen(l) { const w = new Set(l); Lernen.weg(new Set(l.map(t => t.id))); l.forEach(t => { S.clips.delete(t.id); spuren.delete(t.id); runde.verwerfe(t.id); boegen.verwerfe(t.id); }); S.throws = S.throws.filter(t => !w.has(t)); save(); }
 
 const meldePerson = detail => document.dispatchEvent(new CustomEvent('person', { detail }));
 function armNeu() { if (det.k !== Analysis.ARM[S.arm]) det.setArm(S.arm); }
@@ -376,9 +429,10 @@ function zeigePersonen() {
   const d = $('#persDlg');
   $('#persList').replaceChildren(...S.personen.map(p => {
     const n = S.throws.filter(t => t.p === p.id).length;
-    return el('li', {}, el('b', { textContent: p.name }), el('div', { className: 'small', textContent: `Wirft ${p.arm === 'left' ? 'links' : 'rechts'}, ${p.height} cm, ${n} ${n === 1 ? 'Wurf' : 'Würfe'}.` }),
+    return el('li', {}, el('b', { textContent: p.name }), el('div', { className: 'small', textContent: `Wirft ${p.arm === 'left' ? 'links' : 'rechts'}, ${p.height} cm, ${n} ${n === 1 ? 'Wurf' : 'Würfe'}.` }), Lernen.stand(p.id) ? el('div', { className: 'small', textContent: Lernen.stand(p.id) }) : null,
       el('div', { className: 'row' },
         el('button', { type: 'button', textContent: 'Bearbeiten', on: async () => { await bearbeiten(p); zeigePersonen(); } }),
+        Lernen.stand(p.id) ? el('button', { type: 'button', textContent: 'Gelerntes zurücksetzen', title: 'Würfe und Treffer bleiben erhalten', on: () => { Lernen.vergiss(p.id); zeigePersonen(); } }) : null,
         el('button', { type: 'button', textContent: 'Löschen', disabled: S.personen.length < 2, title: S.personen.length < 2 ? 'Die letzte Person lässt sich nicht löschen' : '', on: () => entfernen(p) })));
   }));
   if (!d.open) d.showModal();
@@ -397,9 +451,9 @@ async function bearbeiten(p, erst) {
 }
 async function entfernen(p) {
   const d = $('#delDlg'); $('#delText').textContent = `${p.name} mit allen Würfen und Treffern löschen? Das lässt sich nicht rückgängig machen.`;
-  d.returnValue = 'no'; d.showModal(); if (await schliesst(d) !== 'ok') return;
-  loeschen(S.throws.filter(t => t.p === p.id)); S.personen = S.personen.filter(x => x !== p); meldePerson({ geloescht: p.id });
-  if (S.person === p.id) wechseln(S.personen[0].id); else { savePersonen(); armNeu(); renderPerson(); } zeigePersonen();
+  d.returnValue = 'no'; d.showModal(); if (await schliesst(d) !== 'ok' || S.personen.length < 2 || !S.personen.includes(p)) return;
+  loeschen(S.throws.filter(t => t.p === p.id)); const aktiv = S.person === p.id; S.personen = S.personen.filter(x => x !== p); if (aktiv) S.person = S.personen[0].id; meldePerson({ geloescht: p.id });
+  if (aktiv) wechseln(S.person); else { savePersonen(); armNeu(); renderPerson(); } zeigePersonen();
 }
 
 /* ---------- Video ---------- */
@@ -529,7 +583,7 @@ function checkSetup(t, r) {
   if (last) { const c = checkSetup.c ||= new OffscreenCanvas(32, 18), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(last.bmp, 0, 0, 32, 18); const d = x.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; s /= d.length * 0.75; add(s < 45 ? 'r' : s < 75 ? 'a' : 'g', s < 75 ? 'Zu dunkel' : 'Licht reicht'); }
   for (const c of S.cams) { const x = extra.get(c.id); if (x && c.scheibe && trefferQuelle() === 'kamera' && posOf(c.pos)?.rolle === 'treffer') add(...c.scheibe); else if (x) add(x.fps >= 24 || posOf(c.pos)?.rolle === 'treffer' ? 'g' : 'a', `${camName(c)}: ${Math.round(x.fps)} Bilder/s`); }
   if (S.camNote) add('a', S.camNote);
-  $('#checks').replaceChildren(...li);
+  const neu = li.map(x => x.className + x.textContent).join('|'); if (neu !== checkSetup.alt || !$('#checks').firstChild) { checkSetup.alt = neu; $('#checks').replaceChildren(...li); }
 }
 function setMode(m) {
   S.mode = m; S.playing = false; const rep = m === 'replay', cmp = m === 'vergleich';
@@ -600,7 +654,14 @@ function renderResult() {
       el('table', {}, el('tbody', {}, ...rows.filter(r => r[1] != null && isFinite(r[1])).map(r => el('tr', {}, el('td', { textContent: r[0] }), el('td', { className: 'n', textContent: de(r[1], r[3] || 0) + r[2] }))))),
       el('p', { className: 'small', textContent: `Messqualität ${t.q}, ${Math.round(t.fps)} Bilder pro Sekunde. ${t.warn.join(' ')}` })),
     el('div', { className: 'row' }, S.personen.length > 1 ? el('label', {}, 'Geworfen von ', wer) : null,
-      el('button', { textContent: 'Wurf löschen', on: () => { loeschen([t]); const l = sess(); l.length ? select(l[l.length - 1].id) : (S.sel = null, setMode('live'), clipModes(false), renderResult(), renderThrows(), renderHit()); } }))].filter(Boolean));
+      Lernen.kennt(t.id) ? el('button', { textContent: 'War kein Wurf', title: 'Entfernt den Eintrag. Das Programm lernt daraus und sortiert ähnliche Bewegungen später aus.', on: () => keinWurfVonHand(t) }) : null,
+      el('button', { textContent: 'Wurf löschen', title: 'Entfernt den Eintrag, ohne daraus zu lernen.', on: () => entferne(t) }))].filter(Boolean));
+}
+function entferne(t) { loeschen([t]); const l = sess(); l.length ? select(l[l.length - 1].id) : (S.sel = null, setMode('live'), clipModes(false), renderResult(), renderThrows(), renderHit()); }
+/* Fehlwurf: entfernen und merken. Solange die Bilder da sind, lässt sich das 20 Sekunden lang zurücknehmen. */
+function keinWurfVonHand(t) {
+  const c = S.clips.get(t.id); entferne(t); Lernen.kein(t.id); if (!c) return;
+  nichtGezaehlt({ nein: 'hand', id: t.id, wer: t.p, arm: t.arm, g: Object.assign([...c.roh.sf], { vor: [] }), trigger: c.trigger, shot: c.board ? { blob: c.board } : null });
 }
 
 /* ---------- Trefferscheibe ---------- */
@@ -642,6 +703,7 @@ $('#fixHit').onclick = () => { S.fix = true; renderHit(); };
 $('#skipHit').onclick = () => { const t = pending(); if (t) { t.skip = true; save(); const n = pending(); n ? select(n.id) : renderHit(); } };
 
 function neueSerie() { dochWeg(); S.session = Date.now(); S.sel = null; S.clips.clear(); spuren.clear(); runde.leere(); boegen.leere(); clipModes(false); setMode('live'); renderAll(); }
+$('#vollBtn').onclick = () => exportCsv();
 function exportCsv() {
   const ids = [...new Set(S.throws.flatMap(t => Object.keys(t.m)))], n = x => x == null ? '' : typeof x === 'number' ? de(x, 2) : x;
   const out = [['Person', 'Zeit', 'Quelle', 'Bilder/s', 'Messqualität', 'Dart', ...ids, 'treffer_x_mm', 'treffer_y_mm'].join(';'), ...S.throws.map(t => [(person(t.p)?.name || 'offen').replace(/^[=+@-]|[;"\r\n]/g, ' '), new Date(t.time).toLocaleString('de-DE'), t.src, Math.round(t.fps), t.q, t.nr, ...ids.map(i => n(t.m[i])), n(t.hit?.dx), n(t.hit?.dy)].join(';'))].join('\r\n');
@@ -749,11 +811,12 @@ $('#camBtn').onclick = () => S.running ? stopCams() : (cancelled = false, startC
 const boot = (async () => {
   R = await (await fetch('wurfregeln.json')).json();
   POS = await (await fetch('kamerapositionen.json')).json();
-  S.cams = S.cams.filter(c => c.pos === 'eigene' || posOf(c.pos)); buildBoard(); await listDevices(); renderCams();
+  S.cams = S.cams.filter(c => c.pos === 'eigene' ? objekt(c.own) : posOf(c.pos)); if (!S.cams.length) S.cams = [{ id: 'k1', dev: '', pos: 'seite_wurfarm' }]; buildBoard(); await listDevices(); renderCams();
   navigator.mediaDevices.ondevicechange = async () => { await listDevices(); renderCams(); };
   $('#nicht').append(...R.nicht_messbar.map(x => el('li', {}, el('b', { textContent: x.thema + ': ' }), x.grund.replace(/ ?\(Q[^)]*\)/g, ''))));
   $('#quellen').append(...Object.values(R.quellen).filter(q => q.url).map(q => el('li', {}, el('a', { href: q.url, target: '_blank', textContent: q.text }), ' ' + q.aussage)));
   renderPerson(); renderAll();
+  if (store.get('geladen', false)) requestIdleCallback(() => poses().catch(() => {}), { timeout: 1500 }); // Erkennung schon vorbereiten, dann startet die Kamera sofort
   if (S.erststart) bearbeiten(ich(), true);
 })();
 if (IM_BROWSER && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

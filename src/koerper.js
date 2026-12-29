@@ -32,12 +32,13 @@
   /* Linie, die nach hinten durchsichtig wird */
   function schweif(g, l, farbe, breite) {
     g.strokeStyle = farbe; g.lineWidth = breite; g.lineCap = 'round';
-    for (let i = 1; i < l.length; i++) { g.globalAlpha = i / l.length; g.beginPath(); g.moveTo(l[i - 1][0], l[i - 1][1]); g.lineTo(l[i][0], l[i][1]); g.stroke(); }
+    const n = Math.max(1, Math.ceil(l.length / 20)); // 20 Stufen genügen fürs Auge, jeder Strich einzeln kostet spürbar Zeit
+    for (let i = 1; i < l.length; i += n) { const e = Math.min(l.length - 1, i + n - 1); g.globalAlpha = (i + e) / 2 / l.length; g.beginPath(); g.moveTo(l[i - 1][0], l[i - 1][1]); for (let j = i; j <= e; j++) g.lineTo(l[j][0], l[j][1]); g.stroke(); }
     g.globalAlpha = 1;
   }
   /* Haltung zu einem Zeitpunkt, zwischen zwei Erkennungen gemittelt. Über größere Lücken wird nicht geraten. */
   function haltung(l, t) {
-    let i = 0; while (i < l.length && l[i].t < t) i++;
+    let i = 0; for (let e = l.length; i < e;) { const m = (i + e) >> 1; if (l[m].t < t) i = m + 1; else e = m; }
     const a = l[i - 1], b = l[i]; if (!a || !b) { const n = a || b; return n && Math.abs(n.t - t) < 120 ? n.L : null; }
     if (b.t - a.t > 250) return t - a.t < 120 ? a.L : b.t - t < 120 ? b.L : null;
     const u = (t - a.t) / (b.t - a.t || 1); return a.L.map((p, j) => p.map((x, n) => x + (b.L[j][n] - x) * u));
@@ -73,7 +74,7 @@
     const takt = med(l.slice(1).map((x, i) => x.t - l[i].t)), zurueck = w => { const el = [w[0] + w[3] * Math.cos(w[2]), w[1] + w[3] * Math.sin(w[2])], wr = [el[0] + w[5] * Math.cos(w[4]), el[1] + w[5] * Math.sin(w[4])]; return { sh: [w[0], w[1]], el, wr, ha: [wr[0] + w[7] * Math.cos(w[6]), wr[1] + w[7] * Math.sin(w[6])] }; };
     const steig = (i, k) => { const a = Math.max(0, i - 1), b = Math.min(l.length - 1, i + 1); if (b - a < 2) return b > a ? (teile[b][k] - teile[a][k]) / (l[b].t - l[a].t) : 0; const u = (teile[i][k] - teile[a][k]) / (l[i].t - l[a].t), v = (teile[b][k] - teile[i][k]) / (l[b].t - l[i].t); return u * v <= 0 ? 0 : 2 * u * v / (u + v); }; // ohne Überschwingen
     const pos = t => {
-      let i = 0; while (i < l.length && l[i].t < t) i++;
+      let i = 0; for (let e = l.length; i < e;) { const m = (i + e) >> 1; if (l[m].t < t) i = m + 1; else e = m; } // erstes Bild ab t
       if (i < l.length && l[i].t === t) return { ...l[i], sicher: true };
       const a = l[i - 1], b = l[i]; if (!a || !b) { const e = a || b; return e && Math.abs(e.t - t) < 40 ? { ...e, sicher: true } : null; }
       const d = b.t - a.t, u = (t - a.t) / d; if (d > LUECKE) return null;
@@ -162,16 +163,25 @@
       this.farben.set(id, WURF[nr]); if (this.farben.size > 60) this.farben.delete(this.farben.keys().next().value);
     }
     get voll() { return this.l.length > 2; }
+    /* Ändert sich, sobald die Bögen anders aussehen */
+    get stand() { return this.uhr() > this.bis ? '' : this.l.map(x => x.id + x.weg.length + '/' + (x.fassung || 0)).join(); }
     /* Weg eintragen oder durch den genaueren ersetzen. breite: Bildbreite, zu der die Punkte gehören */
     setze(id, b, T, breite) {
       const x = this.l.find(q => q.id === id); if (!x) return; const G = ganze(b, T), weg = strecke(b, 'ha', G.von, G.bis); if ( weg.length < 2) return;
-      Object.assign(x, { weg, breite }); if (this.voll && this.bis === Infinity) this.bis = this.uhr() + STEHEN;
+      Object.assign(x, { weg, breite, fassung: (x.fassung || 0) + 1 }); if (this.voll && this.bis === Infinity) this.bis = this.uhr() + STEHEN;
     }
     verwerfe(id) { this.l = this.l.filter(x => x.id !== id); if (!this.voll) this.bis = Infinity; }
     farbe(id) { return this.farben.get(id); }
+    /* Die Bögen ändern sich nur mit einem neuen Wurf. Dazwischen liegt eine fertige Folie auf dem Bild. */
     zeichne(g, w, h, ohne) {
       if (this.uhr() > this.bis) this.leere();
-      const da = this.l.filter(x => x.weg.length), k = w / 900;
+      const da = this.l.filter(x => x.weg.length); if (!da.length) return; if (typeof OffscreenCanvas === 'undefined') return this.male(g, w, h, ohne, da);
+      const f = this.folie, neu = !f || f.w !== w || f.h !== h || f.ohne !== ohne || f.wege.length !== da.length || da.some((x, i) => f.wege[i] !== x.weg);
+      if (neu) { const c = f && f.w === w && f.h === h ? f.c : new OffscreenCanvas(w, h), q = c.getContext('2d'); q.clearRect(0, 0, w, h); this.male(q, w, h, ohne, da); this.folie = { c, w, h, ohne, wege: da.map(x => x.weg) }; }
+      g.drawImage(this.folie.c, 0, 0);
+    }
+    male(g, w, h, ohne, da) {
+      const k = w / 900;
       // Ältere breiter: Bei fast gleichen Würfen bleiben alle Farben als Streifen sichtbar
       const lin = da.map((x, i) => { const m = w / (x.breite || w); return x.id !== ohne && [m === 1 ? x.weg : x.weg.map(p => [p[0] * m, p[1] * m]), WURF[x.nr], (3.5 + 4 * (da.length - 1 - i)) * k]; }).filter(Boolean);
       for (const [l, , d] of lin) linie(g, l, '#000a', d + 3 * k); for (const [l, f, d] of lin) linie(g, l, f, d);
@@ -213,6 +223,8 @@
       // Alles gehört zum gezeigten Bild, nicht zur stufenlosen Zeit dazwischen. Sonst läge der Arm neben dem Arm im Bild.
       const b = w.bahn ||= bahn(w.posen, w.arm); if (w.T.von == null) w.T = { ...w.T, ...ganze(b, w.T) };
       const soll = zeitpunkt(w.T, u), f = w.bilder.reduce((a, b) => Math.abs(b.t - soll) < Math.abs(a.t - soll) ? b : a), g = this.g, t = f.t; w.u = u;
+      const balken = () => { g.fillStyle = FARBE.wurf; g.fillRect(0, w.b.height - 5 * w.b.width / 900, w.b.width * Math.min(1, u), 5 * w.b.width / 900); };
+      if (w.fertig && w.fertig.f === f && w.fertig.b === b && w.fertig.l === (this.o.boegen && this.o.boegen.stand)) return balken(); // gleiches Bild, nur der Balken wächst
       if (w.f !== f) { const b = await createImageBitmap(f.blob); if (this.w !== w) return b.close(); w.b && w.b.close(); w.b = b; w.f = f; }
       const k = w.b.width / 900, jetzt = b.pos(t); this.o.groesse(w.b.width, w.b.height, w.text || ''); g.drawImage(w.b, 0, 0); const bg = this.o.boegen; bg && bg.zeichne(g, w.b.width, w.b.height, w.id);
       // Armhaltungen seit dem Umkehrpunkt als Fächer, höchstens acht, damit das Bild lesbar bleibt
@@ -222,7 +234,7 @@
       g.globalAlpha = 1;
       const L = haltung(w.posen, t); if (L) zeichne(g, mitArm(L, jetzt, w.arm, jetzt && jetzt.tausch), w.arm, k);
       verlaufslinien(g, b, w.T.von, Math.min(t, w.T.bis), k, bg && bg.farbe(w.id));
-      g.fillStyle = '#ffffff30'; g.fillRect(0, w.b.height - 5 * k, w.b.width, 5 * k); g.fillStyle = FARBE.wurf; g.fillRect(0, w.b.height - 5 * k, w.b.width * Math.min(1, u), 5 * k);
+      g.fillStyle = '#ffffff30'; g.fillRect(0, w.b.height - 5 * k, w.b.width, 5 * k); balken(); w.fertig = { f, b, l: bg && bg.stand };
     }
     /* Ohne Kennung immer, sonst nur, wenn gerade dieser Wurf läuft */
     verwerfe(id) { if (this.w && this.w.id === id) this.stop(); }
