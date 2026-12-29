@@ -1,11 +1,37 @@
 // Belastungstest im Browser mit nachgestellten Kameras: node test/nacht-browser.js [html-datei|-] [Fall ...]. Ohne Fälle laufen alle, je drei gleichzeitig.
-const { auf, start, bilanz, daten, PERSON } = require('./stand.js'), { spawn } = require('child_process');
+const { auf, start, bilanz, daten, PERSON } = require('./stand.js'), { spawn } = require('child_process'), scheibenkamera = require('./scheibenkamera.js');
 const warte = (s, ms) => s.p.waitForTimeout(ms), wenn = (x, t) => x ? null : t;
 const gut = (b, fehlt = 0) => wenn(b.soll > 0 && b.da >= b.soll - fehlt && b.zuviel <= 0, `Würfe fehlen oder doppelt: ${JSON.stringify(b)}`);
 const lauf = (kam, puppe, ms = 20000, fehlt = 0) => async d => { const s = await auf({ datei: d, daten: daten(), kam, puppe }); await start(s); await warte(s, ms); return [s, [gut(await bilanz(s), fehlt)]]; };
+/* Kamera an der Scheibe: einrichten, werfen, Treffer mit der wahren Lage vergleichen, danach neu laden */
+const scheibe = (bild = {}, kam = {}, fehlt = 1) => async d => {
+  const h = d ? n => `geraet:Kamera ${n}#1` : n => 'id-' + n, r = [], s = await auf({ datei: d, puppe: { ms: 8, takt: 4000 }, kam: { geraete: ['seite', 'scheibe'], ...kam }, daten: daten({ cams: [{ id: 'k1', dev: h('seite'), pos: 'seite_wurfarm' }, { id: 'k2', dev: h('scheibe'), pos: 'scheibe' }] }) }), p = s.p;
+  await p.evaluate(scheibenkamera, { takt: 4000, ...bild }); await p.evaluate(() => ansicht('treffer')); await p.click('text=Bild aufnehmen und Scheibe suchen');
+  if (!await p.waitForSelector('text=Gitter passt, speichern', { timeout: 20000 }).then(() => 1, () => 0)) return [s, ['Scheibe nicht gefunden: ' + await p.textContent('#setupText')]];
+  await p.click('text=Gitter passt, speichern'); await p.evaluate(() => ansicht('werfen')); await start(s); await p.waitForFunction(() => S.cams[1].scheibe?.[0] === 'g', null, { timeout: 15000 }).catch(() => r.push('Scheibe beim Start nicht erkannt'));
+  await p.evaluate(() => { WERFEN = Math.floor((performance.now() - T0) / 4000) + 1; }); await warte(s, 42000);
+  const lies = () => p.evaluate(() => S.throws.filter(t => t.time > performance.timeOrigin).map(t => { const k = Math.round((t.time - performance.timeOrigin - T0 - 1565) / 4000), z = STECKT(k); return { k, hit: t.hit && [t.hit.x, t.hit.y], mm: t.hit ? Math.hypot(t.hit.x - z[0], t.hit.y - z[1]) : null }; }).filter(x => x.k >= WERFEN && T0 + x.k * 4000 + 4000 < performance.now()));
+  const l = await lies(), ohne = l.filter(x => !x.hit).length, falsch = l.filter(x => x.mm > 8);
+  if (l.length < 8) r.push(`nur ${l.length} Würfe`); if (ohne + falsch.length > fehlt || falsch.length > 1 || process.env.ZEIGE) r.push(`${ohne} ohne Treffer, ${falsch.length} falsch von ${l.length}: ` + l.map(x => x.k % 3 + ':' + (x.mm == null ? '-' : x.mm.toFixed(1))).join(' '));
+  await p.click('#camBtn'); await warte(s, 500); const vor = await p.evaluate(() => JSON.stringify(S.throws.map(t => [t.id, t.hit && Math.round(t.hit.x), t.hit && Math.round(t.hit.y)]))); for (const v of ['tag', 'training', 'fortschritt', 'kameras', 'treffer', 'werfen']) { await p.evaluate(v => ansicht(v), v); await warte(s, 300); }
+  await p.reload(); await p.waitForFunction(() => typeof boot !== 'undefined' && boot.then(() => true)); const nach = await p.evaluate(() => JSON.stringify(S.throws.map(t => [t.id, t.hit && Math.round(t.hit.x), t.hit && Math.round(t.hit.y)]))); if (vor !== nach) r.push('Treffer nach Neuladen anders'); return [s, r];
+};
 const F = {
+  scheibe: scheibe(), scheibeDunkel: scheibe({ dunkel: .35, regel: 1 }, {}, 2), scheibeWackelt: scheibe({ wackel: 4 }, { stoer: 1 }, 4),
   normal: lauf({}, {}),
   linkshaender: async d => { const s = await auf({ datei: d, daten: daten({ personen: [{ ...PERSON, arm: 'left' }] }), puppe: { arm: 'left' } }); await start(s); await warte(s, 18000); return [s, [gut(await bilanz(s))]]; },
+  // Zwei Trainingstage mit Treffern, dann Auswertung, Plan, Vergleich, Einstellungen und ein Neustart
+  ablauf: async d => {
+    const s = await auf({ datei: d, daten: daten() }), p = s.p, r = []; await start(s); await warte(s, 13500); await p.click('#camBtn'); await p.waitForFunction(() => S.jobs === 0);
+    const n = await p.evaluate(() => { const v = S.throws.at(-1), neu = []; for (let g = 1; g >= 0; g--) for (let i = 0; i < 45; i++) { const m = {}; for (const k in v.m) m[k] = typeof v.m[k] === 'number' ? v.m[k] * (1 + .05 * Math.sin(i * 7 + k.length)) : v.m[k]; const x = 25 * Math.sin(i * 3.1), y = 103 + 30 * Math.cos(i * 1.7), t = Date.now() - g * 864e5 - (60 - i) * 6e4; neu.push({ ...v, id: crypto.randomUUID(), time: t, session: t - i * 6e4, m, hit: { x, y, dx: x, dy: y - 103 } }); } S.throws = [...neu, ...S.throws]; save(); renderAll(); return S.throws.length; });
+    const text = v => p.evaluate(async v => { await ansicht(v); await sleep(400); return document.querySelector('#v-' + v).innerText; }, v), pruef = (x, t) => { if (/NaN|undefined|null|Infinity|\[object/.test(x) || x.trim().length < 40) r.push(t + ' zeigt Unsinn: ' + x.match(/.{0,60}(NaN|undefined|null|Infinity|\[object).{0,30}/)?.[0]); };
+    for (const v of ['tag', 'fortschritt', 'training', 'kameras', 'treffer', 'hilfe']) if (await p.$('#v-' + v)) pruef(await text(v), v); await text('tag'); const w = await p.$('#tag select'); if (!w) r.push('Tagesauswahl fehlt'); else { await w.selectOption({ index: 1 }); await warte(s, 300); pruef(await p.innerText('#tag'), 'gestern'); }
+    if (await p.evaluate(() => { const f = Entwicklung.checks; return !f; })) r.push('Prüfungen fehlen');
+    await text('training'); const bt = await p.$('#training button.primary'); if (bt && await bt.isEnabled()) { await bt.click(); await warte(s, 400); pruef(await p.innerText('#training'), 'Trainingsplan'); }
+    await p.evaluate(() => { ansicht('werfen'); openSettings(); }); await p.selectOption('#verlaufDauer', { index: 0 }); await p.uncheck('#wdhAn'); await p.selectOption('#vMode', 'aus').catch(() => {}); await p.evaluate(() => $('#setDlg').close());
+    const lese = () => p.evaluate(() => JSON.stringify([S.throws.length, jeWurf(), wiederholungAn(), S.voice.mode, store.get('trainingsplan', null), S.throws.filter(t => t.hit).length])); const vor = await lese(); await p.reload(); await p.waitForFunction(() => typeof boot !== 'undefined' && boot.then(() => true)); const nach = await lese(); if (vor !== nach) r.push('Nach Neustart anders: ' + vor.slice(0, 200) + ' | ' + nach.slice(0, 200)); if (JSON.parse(nach)[0] !== n) r.push('Würfe fehlen');
+    await start(s); await warte(s, 10000); r.push(gut(await bilanz(s))); if (await p.evaluate(() => verlauf.an)) r.push('Wiederholung läuft trotz Abschalten'); return [s, r];
+  },
   // Dieselbe Bewegung weit neben der Abwurflinie zählt nicht, nach „Doch ein Wurf“ gilt der neue Platz
   abseits: async d => {
     const s = await auf({ datei: d, daten: daten() }), n = () => s.p.evaluate(() => S.throws.length), r = []; await start(s); await s.p.waitForFunction(() => S.throws.length >= 4, null, { timeout: 30000 });

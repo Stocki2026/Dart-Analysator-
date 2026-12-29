@@ -63,6 +63,7 @@ function scheibenBild(c, t, bmp) {
     if (!w.vor || t - w.vorT > 700) { w.vorT = t; kopie(bmp).then(b => { if (w.vorT === t) { w.vor?.close(); w.vor = b; } else b.close(); }, () => {}); }
     return;
   }
+  if (t - r.seit > 1800) { w.vor?.close(); w.vor = null; w.verdeckt = true; return; } // so lange dauert kein Einschlag, das war eine Hand an der Scheibe
   neuerDart(c, w, r.seit, t, bmp);
 }
 async function neuerDart(c, w, seit, t, bmp) {

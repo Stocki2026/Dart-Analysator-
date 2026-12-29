@@ -233,7 +233,7 @@
     const { w, h } = nach, maske = opt.maske || bereich(lage), D = unterschied(vor, nach, maske);
     const hist = new Uint32Array(256); let n = 0; for (let i = 0; i < D.length; i += 3) if (maske[i]) { hist[D[i]]++; n++; }
     let s = 0, med = 0; while (med < 255 && (s += hist[med]) < n / 2) med++;
-    const T = Math.max(20, med * 4 + 8), t2 = Math.max(9, med * 2 + 4);
+    const T = Math.max(12, med * 3 + 5), t2 = Math.max(9, med * 2 + 4);
     let voll = 0; const M = new Uint8Array(w * h); for (let i = 0; i < D.length; i++) if (D[i] > T) { M[i] = 1; voll++; }
     const flaeche = maske.reduce((a, b) => a + b, 0);
     if (voll > 0.22 * flaeche) return { grund: 'verdeckt', anteil: voll / flaeche };
@@ -246,14 +246,14 @@
     // Erwartete Richtung eines Darts an einer Stelle: von der Scheibe weg auf den Werfer zu
     const richtung = (x, y) => { let b = lage.toBoard(x, y); const r = Math.hypot(...b); if (!(r < 230)) b = b.map(v => v / r * 230); const p = lage.toImg(...b), q = lage.toImg3(...b, 130); return [q[0] - p[0], q[1] - p[1]]; };
     let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const laengeBild = Math.hypot(...richtung(...lage.toImg(0, 0))), breit = Math.max(1.6, 3.2 * mitte);
+    const laengeBild = Math.hypot(...richtung(...lage.toImg(0, 0))), breit = Math.max(1.6, 3.2 * mitte), luecke = laengeBild * 0.35 / (2 * breit);
     let best = null;
     for (let it = 0; it < 500; it++) {
       const a = P[(rnd() * P.length) | 0], b = P[(rnd() * P.length) | 0]; let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy); if (l < 0.2 * laengeBild || l > 1.8 * laengeBild) continue; dx /= l; dy /= l;
       const e = richtung(a[0], a[1]), el = Math.hypot(...e); let c = (dx * e[0] + dy * e[1]) / el; if (c < 0) { dx = -dx; dy = -dy; c = -c; } if (c < 0.72) continue; // bis 44 Grad im Bild: schräg steckende Darts
       const bins = new Map(); for (const p of P) { const X = p[0] - a[0], Y = p[1] - a[1]; if (Math.abs(X * dy - Y * dx) <= breit) { const k = Math.round((X * dx + Y * dy) / (2 * breit)); bins.set(k, Math.min(3, (bins.get(k) || 0) + 1)); } }
-      // längster Abschnitt mit kleinen Lücken
-      const ks = [...bins.keys()].sort((x, y) => x - y); let cur = 0, von = ks[0], pr = ks[0] - 1, bs = 0, bv = 0, bb = 0; for (const k of ks) { if (k - pr > 3) { cur = 0; von = k; } cur += bins.get(k); pr = k; if (cur > bs) { bs = cur; bv = von; bb = k; } }
+      // längster Abschnitt. Ein schwarzer Schaft ist vor schwarzem Feld unsichtbar, solche Lücken bis etwa 45 mm kosten nur Punkte
+      const ks = [...bins.keys()].sort((x, y) => x - y); let cur = 0, von = ks[0], pr = ks[0] - 1, bs = 0, bv = 0, bb = 0; for (const k of ks) { const lu = k - pr - 1; if (lu > 2) { cur -= 0.5 * lu; if (cur < 0 || lu > luecke) { cur = 0; von = k; } } cur += bins.get(k); pr = k; if (cur > bs) { bs = cur; bv = von; bb = k; } }
       const sc = bs * (0.6 + 0.4 * c); if (!best || sc > best.sc) best = { sc, a, dx, dy, von: bv * 2 * breit, bis: bb * 2 * breit };
     }
     if (!best) return { grund: 'form', anteil: voll / flaeche };
@@ -270,14 +270,14 @@
     };
     for (let it = 0; it < 4; it++) if (!achse(von, bis, 9 * mitte, 11 * mitte)) break;
     // Spitze, Schritt 1: deutliche Abschnitte auf der Achse bis zur Scheibe hin verbinden. Dunkler Schaft vor dunklem Feld oder heller Barrel
-    // vor hellem Feld ergibt Lücken, daher sind etwa 25 mm Dartlänge ohne Unterschied erlaubt.
+    // vor hellem Feld ergibt Lücken, daher sind anfangs etwa 45 mm Dartlänge ohne Unterschied erlaubt.
     const mitteT = von + 0.5 * (bis - von), pq = [a[0] + dx * mitteT, a[1] + dy * mitteT], jeMm = Math.max(0.3 * mitte, Math.hypot(...richtung(...pq)) / 130);
     const auf = t => { let m = 0, su = 0; for (const q of [-0.8, 0, 0.8]) { const v = an(a[0] + dx * t - dy * q, a[1] + dy * t + dx * q); su += v; if (v > m) m = v; } return [m, su / 3]; };
     let spitze = von + 0.6 * (bis - von);
-    const vor1 = () => { let lauf = 0; for (let t = spitze; t > spitze - 28 * jeMm; t -= 0.5) { if (auf(t)[0] > T) { if (++lauf >= 5) spitze = t; } else lauf = 0; } };
-    vor1();
+    const vor1 = weit => { let lauf = 0; for (let t = spitze; t > spitze - weit * jeMm; t -= 0.5) { if (auf(t)[0] > T) { if (++lauf >= 5) spitze = t; } else lauf = 0; } };
+    vor1(48);
     // Der Barrel zeigt genauer auf die Spitze als der ganze Dart mit seinen Flights: Achse vorn neu bestimmen und noch einmal vorlaufen
-    for (let it = 0; it < 2; it++) { achse(spitze, spitze + 62 * jeMm, 6 * mitte, 9 * mitte); spitze += 25 * jeMm; vor1(); }
+    for (let it = 0; it < 2; it++) { achse(spitze, spitze + 62 * jeMm, 6 * mitte, 9 * mitte); spitze += 25 * jeMm; vor1(28); }
     // Schritt 2: Die dünne Stahlspitze ist schwach. Weitergehen, solange die Achse klar stärker ist als ihre Umgebung.
     const fen = (t, d) => { let v = 0; for (let k = -1; k <= 1; k++) v += an(a[0] + dx * (t + k) - dy * d, a[1] + dy * (t + k) + dx * d); return v / 3; }, weg = Math.max(4, 5 * mitte);
     for (let t = spitze, l = 0; t > spitze - 45 * jeMm && l <= Math.max(2, 2 * jeMm); t -= 0.5) { const v = (fen(t, -0.7) + fen(t, 0) + fen(t, 0.7)) / 3, u = (fen(t, weg) + fen(t, -weg) + fen(t, weg + 2) + fen(t, -weg - 2)) / 4; if (v > t2 && v > 1.8 * u + 3) { spitze = t; l = 0; } else l += 0.5; }
@@ -287,7 +287,8 @@
     let drin = 0; for (const p of P) { const X = p[0] - a[0], Y = p[1] - a[1], q = Math.abs(X * dy - Y * dx), u = X * dx + Y * dy; if (q < 26 * mitte && u > spitze - 3 && u < bis + 30 * mitte) drin++; }
     const eigen = drin / P.length;
     if (len < 0.2 || r > 232) return { grund: 'form', px, brett, len, anteil: voll / flaeche };
-    const sicher = eigen > 0.6 && len > 0.25 && len < 1.9 && winkel < 35 && r < 215;
+    // Ein ganzer Dart ist etwa 1,2 bis 2 mal so lang wie soll. Kürzer heißt: Der vordere Teil wurde nicht gesehen.
+    const sicher = eigen > 0.6 && len > 1.1 && len < 2.1 && winkel < 35 && r < 215;
     return { x: brett[0], y: brett[1], px, ende: [a[0] + dx * bis, a[1] + dy * bis], sicher, len, winkel, eigen, anteil: voll / flaeche };
   }
 
